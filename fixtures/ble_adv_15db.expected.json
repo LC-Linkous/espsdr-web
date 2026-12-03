@@ -1,0 +1,836 @@
+{
+ "snr_db": 15.0,
+ "seed": 7,
+ "packets": [
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "CD:BC:AF:26:6A:95",
+   "name": "RoomSensor",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 0
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "FE:DB:E4:09:D7:6D",
+   "name": "Thermo",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 1
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "E9:F8:B8:7E:41:FA",
+   "name": "tag-7",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 2
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "DD:DD:8E:BD:8E:8F",
+   "name": "LAB-S3",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 3
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "CD:6A:CF:68:AA:80",
+   "name": "bench-01",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 4
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "C4:22:AF:94:23:B6",
+   "name": "RoomSensor",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 5
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "E6:4E:60:FD:ED:3A",
+   "name": "LAB-S3",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 6
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "E6:61:4C:20:CA:1B",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 7
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "DC:CF:B5:09:74:76",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 8
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "FE:EB:E0:0B:B5:50",
+   "name": "tag-7",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 9
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "C5:35:54:EA:01:22",
+   "name": "bench-01",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 10
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "E5:A3:2C:C8:FA:65",
+   "name": "LAB-S3",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 11
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "FD:EB:ED:F5:6F:51",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 12
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "F6:EA:A5:C1:90:51",
+   "name": "RoomSensor",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 13
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "E5:77:04:D9:D4:C0",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 14
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "D4:CD:3B:50:50:47",
+   "name": "LAB-S3",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 15
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "FC:78:50:58:BB:C1",
+   "name": "LAB-S3",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 16
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "DA:DA:97:8E:72:E8",
+   "name": "RoomSensor",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 17
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "DE:D8:63:64:6F:D9",
+   "name": "RoomSensor",
+   "company": "Espressif",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 18
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "F8:29:96:68:75:D0",
+   "name": "bench-01",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 19
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "F8:BC:10:61:4B:F9",
+   "name": "espsdr",
+   "company": "Espressif",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 20
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "D3:35:C0:D6:0E:E4",
+   "name": "LAB-S3",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 21
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "F0:2F:A3:55:ED:4F",
+   "name": "tag-7",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 22
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "D2:8E:3A:DE:63:9A",
+   "name": "RoomSensor",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 23
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "C8:71:0D:9F:8D:2E",
+   "name": "bench-01",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 24
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "EE:27:74:04:5C:AE",
+   "name": "LAB-S3",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 25
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "FA:0E:9F:A8:0A:40",
+   "name": "tag-7",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 26
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "C4:46:9D:AB:E8:98",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 27
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "C6:BA:4D:F7:89:50",
+   "name": "RoomSensor",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 28
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "CE:FE:45:15:D2:04",
+   "name": "espsdr",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 29
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "E5:29:A7:7B:C9:5B",
+   "company": "Espressif",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 30
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "F3:7E:85:31:1F:9D",
+   "name": "espsdr",
+   "company": "Espressif",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 31
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "DF:0B:36:D6:9E:66",
+   "name": "espsdr",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 32
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "C2:2A:6D:DB:F2:6E",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 33
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "DE:29:8C:BA:0D:E4",
+   "name": "tag-7",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 34
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "DB:17:1F:59:BB:17",
+   "name": "espsdr",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 35
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "DE:76:52:9F:18:7C",
+   "name": "Thermo",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 36
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "F5:7C:BA:6C:9A:39",
+   "name": "RoomSensor",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 37
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "E6:79:0F:FB:6A:5F",
+   "name": "tag-7",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 38
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "DA:F0:D6:58:97:31",
+   "name": "RoomSensor",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 39
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "E2:CE:46:CE:8F:58",
+   "name": "bench-01",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 40
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "F9:1D:C7:83:C8:EF",
+   "name": "bench-01",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 41
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "D7:77:3B:24:7C:51",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 42
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "C4:61:95:C3:5A:82",
+   "name": "LAB-S3",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 43
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "C9:13:84:AE:91:2D",
+   "name": "tag-7",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 44
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "FB:6A:FA:27:2E:56",
+   "name": "Thermo",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 45
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "F0:D0:9D:51:8B:65",
+   "company": "Espressif",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 46
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "E4:B8:80:F3:A7:9B",
+   "name": "tag-7",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 47
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "D2:85:27:D9:4B:11",
+   "name": "espsdr",
+   "company": "Espressif",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 48
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "D6:45:C5:13:73:7C",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 49
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "CD:10:89:CE:4F:C3",
+   "company": "Espressif",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 50
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "D1:4D:FC:AC:0B:98",
+   "name": "bench-01",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 51
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "E1:13:FD:B6:52:DE",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 52
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "D8:61:C0:22:E2:B9",
+   "name": "LAB-S3",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 53
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "E1:97:C9:52:34:06",
+   "name": "bench-01",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 54
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "D0:63:05:E4:3A:13",
+   "name": "LAB-S3",
+   "company": "Espressif",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 55
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "FD:DE:2E:1C:1B:E4",
+   "name": "tag-7",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 56
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "CB:20:EF:BE:15:2F",
+   "name": "tag-7",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 57
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "C1:11:45:6D:D6:B4",
+   "name": "espsdr",
+   "company": "Espressif",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 58
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "E0:D2:AB:D6:66:85",
+   "name": "LAB-S3",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 59
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "FE:72:3D:D0:CB:EE",
+   "name": "bench-01",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 60
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "CD:32:B4:53:6E:FC",
+   "name": "tag-7",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 61
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "CD:D1:8F:15:DF:BD",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 62
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "E5:49:40:D4:87:8C",
+   "name": "bench-01",
+   "company": "Espressif",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 63
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "D5:A3:73:19:7D:B8",
+   "name": "LAB-S3",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 64
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "F6:E9:DB:3B:BA:65",
+   "name": "Thermo",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 65
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "DD:CA:39:39:62:6E",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 66
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "E7:D3:36:A5:88:25",
+   "name": "bench-01",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 67
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "D6:21:13:7E:BB:E6",
+   "name": "LAB-S3",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 68
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "DD:75:ED:BB:7D:D8",
+   "name": "RoomSensor",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 69
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "F0:DF:BB:A3:31:26",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 70
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "EC:97:70:C9:28:88",
+   "name": "espsdr",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 71
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "FA:98:63:61:E8:79",
+   "name": "LAB-S3",
+   "company": "Espressif",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 72
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "E0:5B:7A:DD:7D:A7",
+   "name": "espsdr",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 73
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "D9:B7:67:92:C4:13",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 74
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "FE:E8:CB:B9:92:4D",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 75
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "DC:71:A0:76:BC:1E",
+   "name": "Thermo",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 76
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "F5:BA:4C:44:41:1E",
+   "name": "Thermo",
+   "company": "Espressif",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 77
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "D0:BF:35:A3:89:25",
+   "name": "tag-7",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 78
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "E6:0B:9B:DF:04:AD",
+   "name": "Thermo",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 79
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "EF:1E:D1:49:DB:79",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 80
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "F3:32:19:69:31:42",
+   "name": "Thermo",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 81
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "FE:1B:98:C0:AB:BA",
+   "name": "RoomSensor",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 82
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "E6:22:35:75:64:4C",
+   "name": "tag-7",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 83
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "C0:2D:7F:E1:98:5E",
+   "name": "espsdr",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 84
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "D0:11:15:9C:A6:EB",
+   "company": "Espressif",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 85
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "C2:28:05:CD:39:D9",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 86
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "D9:CA:19:AC:AB:6E",
+   "name": "RoomSensor",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 87
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "FE:04:36:1B:B2:F5",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 88
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "EB:13:AA:62:AB:E6",
+   "name": "Thermo",
+   "company": "Espressif",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 89
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "CD:A8:9C:08:7B:F6",
+   "name": "tag-7",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 90
+  },
+  {
+   "type": "ADV_IND",
+   "addr": "D9:F3:77:40:36:EC",
+   "name": "espsdr",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 91
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "C5:04:95:1A:98:EA",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 92
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "FB:05:19:CB:56:52",
+   "name": "RoomSensor",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 93
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "D9:04:1A:B0:C2:FA",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 94
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "D8:3B:55:43:EF:BD",
+   "name": "espsdr",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 95
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "D5:F8:C5:AC:4A:77",
+   "name": "bench-01",
+   "company": "Espressif",
+   "channel": 38,
+   "center_mhz": 2428,
+   "burst": 96
+  },
+  {
+   "type": "ADV_SCAN_IND",
+   "addr": "DB:53:1E:8B:62:34",
+   "name": "espsdr",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 97
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "FB:FD:B3:3C:7D:D2",
+   "name": "RoomSensor",
+   "company": "Espressif",
+   "channel": 39,
+   "center_mhz": 2482,
+   "burst": 98
+  },
+  {
+   "type": "ADV_NONCONN_IND",
+   "addr": "C8:1F:EC:62:2B:97",
+   "name": "espsdr",
+   "company": "Espressif",
+   "channel": 37,
+   "center_mhz": 2404,
+   "burst": 99
+  }
+ ]
+}

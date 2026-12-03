@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>espsdr-web</title>
+<meta name="description" content="A browser SDR for ESP32 boards running ESP-SDR: live spectrum, waterfall, time domain and raw I/Q over Web Serial — and, in later phases, packet decoding.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=0.1.0">
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Software-defined radio · browser tool</p>
+  <h1>espsdr-web</h1>
+  <p class="tag"><strong>Receive-only.</strong> A browser SDR for ESP32 boards running <a href="https://github.com/ESPARGOS/esp-sdr">ESP-SDR</a> —
+    spectrum, waterfall, time domain, raw I/Q and packet decoding over Web Serial. XIAO ESP32-S3 is the default board;
+    the C5 and C3 also work. Decoders so far: BLE advertising; 802.15.4/Zigbee/Thread, Wi-Fi and ESP-NOW are next.
+    Captures are short bursts with gaps between them, so there's no continuous audio demod and no wideband monitoring —
+    the <em>% duty</em> readout keeps that honest.</p>
+  <nav aria-label="Page">
+    <a href="https://github.com/LC-Linkous/espsdr-web">Source</a>
+    <a href="https://github.com/LC-Linkous/hackrf-web">hackrf-web</a>
+  </nav>
+</header>
+
+<div class="bar">
+  <button id="connect" class="primary">Connect board</button>
+  <button id="sim">Try without hardware</button>
+  <button id="disconnect">Disconnect</button>
+  <span id="status">Not connected</span>
+</div>
+
+<div class="note" id="nowebserial" hidden>
+  This browser can’t open USB serial ports. Use <strong>Chrome</strong> or <strong>Edge</strong> on a laptop or desktop
+  to connect to a board. <strong>Try without hardware</strong> works anywhere.
+</div>
+
+<div class="grid2">
+  <div class="panel">
+    <div class="panelhead">
+      <h2>Power spectrum</h2>
+      <span class="paneltools">
+        <button id="specCsv" class="small" title="Download the current averaged trace (and hold, if on) as CSV">CSV</button>
+        <button id="specPng" class="small" title="Download the spectrum plot as a PNG">PNG</button>
+      </span>
+    </div>
+    <canvas id="spectrum" width="620" height="180" title="Click to tune here · Shift-click to place a marker (up to 2)"></canvas>
+    <div class="spechint">click to tune · shift-click for a marker · <span id="specreadout"></span><br><span id="markerreadout" class="markermath"></span></div>
+    <canvas id="waterfall" width="620" height="120"></canvas>
+  </div>
+  <div class="panel">
+    <h2>I/Q scatter</h2>
+    <canvas id="iq" width="300" height="300"></canvas>
+  </div>
+</div>
+
+<div class="grid2">
+  <div class="panel">
+    <div class="panelhead">
+      <h2>Time domain · one capture</h2>
+      <span class="paneltools">
+        <select id="tdmode" aria-label="Trace"><option value="env" selected>Envelope |I+jQ|</option><option value="iq">I and Q</option></select>
+        <select id="tdwin" aria-label="Window"><option value="1" selected>Whole burst</option><option value="0.25">First ¼</option><option value="0.0625">First 1⁄16</option></select>
+      </span>
+    </div>
+    <canvas id="timedomain" title="The capture's samples in time order. Packets show up as the envelope stepping up and back down."></canvas>
+    <div class="spechint" id="tdreadout"></div>
+  </div>
+  <div class="panel">
+    <div class="panelhead">
+      <h2>Channel occupancy</h2>
+      <span class="paneltools">
+        <select id="occband" aria-label="Band"><option value="wifi" selected>Wi‑Fi</option><option value="ble">BLE</option><option value="z154">802.15.4</option></select>
+        <select id="occthr" aria-label="Busy threshold" title="A channel counts as busy in a capture when its average power is this far above the noise floor"><option value="6">+6 dB</option><option value="10" selected>+10 dB</option><option value="15">+15 dB</option></select>
+        <select id="occwin" aria-label="Window" title="How many recent captures the percentages cover"><option value="50">50</option><option value="200" selected>200</option><option value="1000">1000</option></select>
+      </span>
+    </div>
+    <canvas id="occupancy" title="Share of recent captures in which each channel was busy. Neighbouring Wi-Fi channels overlap, so 1, 6 and 11 are the fair comparison."></canvas>
+    <div class="spechint" id="occreadout"></div>
+  </div>
+</div>
+
+<div class="controls">
+  <div>
+    <label for="freq" title="ESP-SDR accepts 100–6000 MHz, but reception outside the chip's front-end range is best-effort: the C5 also receives 5 GHz">Center frequency (MHz)</label>
+    <input type="number" id="freq" value="2442" min="100" max="6000" step="1">
+  </div>
+  <div>
+    <label for="rate" title="The sample rate is the span: a slower rate zooms in and makes each FFT bin narrower">Span (sample rate)</label>
+    <select id="rate"><option value="80000000" selected>80 MHz · 80 MS/s</option><option value="40000000">40 MHz · 40 MS/s</option><option value="16000000">16 MHz · 16 MS/s</option></select>
+  </div>
+  <div>
+    <label for="bw" title="The radio's analog low-pass filter, before the ADC. Auto leaves the chip's calibrated setting alone.">Analog filter</label>
+    <select id="bw"><option value="auto" selected>Auto (calibrated)</option></select>
+  </div>
+  <div>
+    <label for="fft">FFT bins</label>
+    <select id="fft"><option>512</option><option>1024</option><option selected>2048</option><option>4096</option></select>
+  </div>
+  <div>
+    <label for="win" title="Trades resolution against leakage. Hann is a good default; Blackman-Harris lowers side lobes (dynamic range); flat-top is for accurate amplitude; rectangular is sharpest but leakiest.">FFT window</label>
+    <select id="win"><option value="hann" selected>Hann</option><option value="blackmanharris">Blackman-Harris</option><option value="flattop">Flat-top (amplitude)</option><option value="rect">Rectangular</option></select>
+  </div>
+  <div>
+    <label for="iqcorrect" title="Blind I/Q-imbalance correction: estimates the gain/phase mismatch over the burst and suppresses the mirror image in the spectrum. Off by default — the raw I/Q scatter stays uncorrected so you can still see the imbalance.">Image reject</label>
+    <label class="inline"><input type="checkbox" id="iqcorrect"> correct I/Q imbalance</label>
+  </div>
+  <div>
+    <label for="bits">Sample depth</label>
+    <select id="bits"><option value="8" selected>8-bit I/Q</option><option value="10">10-bit I/Q</option></select>
+  </div>
+  <div>
+    <label for="floor">Floor (dBFS)</label>
+    <input type="number" id="floor" value="-110" step="5">
+  </div>
+  <div>
+    <label for="range">Range (dB)</label>
+    <input type="number" id="range" value="90" step="5">
+  </div>
+  <div>
+    <label for="levelUnit" title="The radio reports uncalibrated dBFS. A one-point reference turns level readouts (peak, markers, RSSI) into approximate dBm. Relative numbers — SNR, marker Δ, occupancy threshold — never change.">Level units</label>
+    <select id="levelUnit"><option value="dbfs" selected>dBFS (raw)</option><option value="dbm">dBm (calibrated)</option></select>
+    <label class="inline" style="margin-top:6px" title="Point a known signal at the radio, enter its level, and click — sets the offset so the current peak reads as that level.">cal to <input type="number" id="calKnown" value="-30" step="1" style="width:4em"> dBm <button id="calFromPeak" class="small">set from peak</button></label>
+    <label class="inline" style="margin-top:4px">offset <input type="number" id="calOffset" value="0" step="0.1" style="width:4.5em"> dB</label>
+  </div>
+  <div>
+    <label for="bands" title="Who else uses 2.4 GHz: Wi-Fi channels, Bluetooth LE (advertising 37/38/39 shaded), and IEEE 802.15.4 (Zigbee, Thread)">Band overlay</label>
+    <select id="bands"><option value="wifi" selected>Wi‑Fi channels</option><option value="ble">Bluetooth LE</option><option value="z154">802.15.4 (Zigbee/Thread)</option><option value="all">All three</option><option value="none">None</option></select>
+  </div>
+  <div>
+    <label for="avgmode">Trace averaging</label>
+    <select id="avgmode"><option value="off">Off</option><option value="short" selected>Short</option><option value="medium">Medium</option><option value="high">High</option></select>
+  </div>
+  <div>
+    <label for="hold">Trace</label>
+    <select id="hold"><option value="live" selected>Live</option><option value="peak">+ peak hold (decays)</option><option value="max">+ max hold (frozen)</option><option value="min">+ min hold (frozen)</option></select>
+    <label class="inline" style="margin-top:6px" title="Colour each point by how often the spectrum has been there lately — rare bursts stay visible under the trace"><input type="checkbox" id="persist"> persistence</label>
+    <button id="holdreset" class="small" style="margin-top:6px" disabled>Reset hold</button>
+  </div>
+  <div>
+    <label class="inline"><input type="checkbox" id="agc" checked> Hardware AGC</label>
+    <label for="gain">Manual gain index <span id="gainval">40</span></label>
+    <input type="range" id="gain" min="0" max="60" value="40" disabled>
+  </div>
+</div>
+
+<div class="stats">
+  <div title="Real capture cadence — link-bound (~6/s on hardware at 8-bit; the simulator runs faster)"><div class="n" id="fps">—</div><div class="k">bursts / s</div></div>
+  <div title="Duty cycle: the share of wall-clock time actually spent listening. One burst is a short window; the link spends the rest shipping it, so you hear a fraction of a percent of the air. Lower sample rate = longer window = higher duty. (Distinct from the time-domain 'on air %', which is how full one captured window is.)"><div class="n" id="duty">—</div><div class="k">% duty</div></div>
+  <div><div class="n" id="rbw">—</div><div class="k">kHz / bin</div></div>
+  <div><div class="n" id="peak">—</div><div class="k">peak MHz</div></div>
+  <div><div class="n" id="peakdb">—</div><div class="k" id="peakUnit">peak dBFS</div></div>
+  <div><div class="n" id="retries">—</div><div class="k">retries</div></div>
+</div>
+
+<div class="panel logpanel">
+  <h2>Recording · SigMF</h2>
+  <div class="logrow">
+    <button id="recStart" class="primary" disabled>● Record</button>
+    <button id="recStop" disabled>■ Stop</button>
+    <button id="recDownload" disabled>Download .sigmf</button>
+    <label class="inline" title="All bursts: a faithful capture (the default). Only bursts that decode: keeps just the bursts where the active decoder found something (access address, CRC pass or fail) — dense fixtures, but it drops the misses and needs a decoder on.">Keep <select id="recMode"><option value="all" selected>all bursts</option><option value="on-decode">only bursts that decode</option></select></label>
+    <button id="replayLoad" class="small" title="Play a recording back into the page — views and decoder run on it, no board needed. Takes a .sigmf archive or a .sigmf-meta + .sigmf-data pair.">Replay a recording…</button>
+    <input type="file" id="replayFile" accept=".sigmf,.sigmf-meta,.sigmf-data" multiple hidden>
+    <span id="recStatus" class="recstatus">Connect or start the simulator, then record.</span>
+  </div>
+  <p class="hint" style="margin:8px 0 0">Recordings are SigMF archives (ci8 / ci16, one capture entry per burst) — bit-identical on replay, and they open in GNU Radio, inspectrum and friends.</p>
+</div>
+
+<div class="panel decpanel">
+  <div class="panelhead">
+    <h2>Decoder</h2>
+    <span class="paneltools">
+      <select id="decDecoder" aria-label="Decoder"><option value="off" selected>Off</option><option value="ble-adv">BLE advertising</option></select>
+      <label class="inline" title="Steps across the advertising channels every 3 s (live boards only; replay and the simulator are never retuned)"><input type="checkbox" id="decAuto" checked> Auto tune + hop</label>
+      <label class="inline" title="Drop a live board to the lowest sample rate the decoder can use — a longer listen window per burst, so more packets land in it. Untick to keep your chosen rate."><input type="checkbox" id="decOptRate" checked> Optimize rate</label>
+      <button id="pktPause" class="small">Pause table</button>
+      <button id="pktClear" class="small">Clear</button>
+      <select id="pktFormat" aria-label="Export format"><option value="json" selected>JSON</option><option value="pcap">pcap (Wireshark)</option></select>
+      <button id="pktExport" class="small">Export</button>
+    </span>
+  </div>
+  <div id="decCounters" class="spechint"></div>
+  <p id="pktEmpty" class="hint">No packets yet. Pick a decoder, then: live board in range of a phone, or <em>Replay a recording…</em> with <code>fixtures/ble_adv_15db.sigmf</code> from the repo. Only CRC-valid packets are listed (truncated ones are marked); the counters keep the honest totals.</p>
+  <div class="pktwrap">
+    <table class="pkttable">
+      <thead><tr><th>t</th><th>ch</th><th>type</th><th>address</th><th title="Received signal strength of the packet — relative dBFS, or dBm when calibrated">RSSI</th><th title="In-packet signal-to-noise ratio, dB">SNR</th><th>info</th><th>len</th><th>CRC</th></tr></thead>
+      <tbody id="pktBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="termpanel">
+  <div class="termbar"><span class="dots"><i></i><i></i><i></i></span><span>console · ESP-SDR text protocol</span></div>
+  <div id="log"></div>
+  <div class="logbar">
+    <input id="logcmd" placeholder="Firmware command, e.g. INFO (ignored in simulator)">
+    <button id="logsend" class="small">Send</button>
+  </div>
+</div>
+
+<div class="panel diagpanel">
+  <h2>Diagnostics</h2>
+  <p class="hint" style="margin:0 0 10px">Records the board’s raw replies to a fixed set of commands (with timing) plus three timed test
+    captures, alongside browser and session details. Changes nothing on the board. Attach the JSON to a
+    <a href="https://github.com/LC-Linkous/espsdr-web/issues">bug report</a>.</p>
+  <div class="logrow">
+    <button id="diagCollect" class="small" disabled>Collect sample</button>
+    <button id="diagDownload" class="small" disabled>Download JSON</button>
+    <span id="diagStatus" class="recstatus">Connect a board (or the simulator) first.</span>
+  </div>
+</div>
+
+<footer>
+  espsdr-web v0.3.0-dev (phases 1–3 + instrument pass) ·
+  Sibling of <a href="https://github.com/LC-Linkous/hackrf-web">hackrf-web</a>.
+  Works in Chrome and Edge via Web Serial.
+  Receiver firmware: <a href="https://github.com/ESPARGOS/esp-sdr">ESPARGOS ESP-SDR</a> (GPL-3.0);
+  flash it with their <a href="https://espargos.net/espsdr/app/flash.html">browser installer</a>.
+  Licensing: see <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/LICENSES.md">LICENSES.md</a>.
+  Maintained by <a href="https://github.com/LC-Linkous">LC Linkous</a>.
+</footer>
+
+</div>
+<script type="module" src="js/app.js?v=0.1.0"></script>
+</body>
+</html>

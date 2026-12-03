@@ -1,0 +1,63 @@
+name: Checks
+
+# Runs on every push and pull request; the Pages deploy (pages.yml) is
+# separate and runs only from main.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  page:
+    name: Page modules + simulator
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Modules parse, imports resolve, element ids exist
+        run: node tests/check_imports.mjs
+      - name: Simulator behaves like an S3 burst receiver
+        run: node tests/sim_test.mjs
+      - name: Console send box and the one-conversation-at-a-time lock
+        run: node tests/radio_send_test.mjs
+      - name: Diagnostics collector
+        run: node tests/diag_test.mjs
+      - name: Decoder rate optimization (audit item 4)
+        run: node tests/rate_opt_test.mjs
+      - name: FFT windows and I/Q image rejection
+        run: node tests/spectrum_test.mjs
+      - name: Amplitude calibration (dBm offset, relative invariants)
+        run: node tests/cal_test.mjs
+      - name: "Phase 2 gate: 100 bursts record and replay bit-identically (SigMF)"
+        run: node tests/sigmf_test.mjs
+      - name: Decoder engine (context cache, merge, interesting flag)
+        run: node tests/pipeline_test.mjs
+      - name: "Phase 3 gate: BLE decoder >=99% on the committed 15 dB fixture, SNR tracks fixture"
+        run: node tests/ble_test.mjs
+
+  synth:
+    name: Fixture generator and decoder agree
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy
+      - name: Regenerate the fixture from scratch and decode it
+        run: |
+          python3 tools/synth_ble.py --out "$RUNNER_TEMP/regen" --snr 15 --bursts 100 --seed 7
+          node tests/ble_test.mjs "$RUNNER_TEMP/regen"
+      - name: A different seed decodes too
+        run: |
+          python3 tools/synth_ble.py --out "$RUNNER_TEMP/seed2" --snr 15 --bursts 100 --seed 2
+          node tests/ble_test.mjs "$RUNNER_TEMP/seed2"
