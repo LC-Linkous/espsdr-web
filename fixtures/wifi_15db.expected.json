@@ -1,0 +1,477 @@
+{
+ "snr_db": 15.0,
+ "seed": 3,
+ "packets": [
+  {
+   "frame": "Beacon",
+   "ssid": "espsdr-web",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "80000000ffffffffffff246f283c2ecd246f283c2ecd00de000000000000000064002104000a6573707364722d776562",
+   "burst": 0
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "c30692ad3bddfc593d20d1e48dfc56e55729d5804c36",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "d0000000ffffffffffff246f28b2b1f9246f28b2b1f900387f18fe3437259e89dd1b18fe340401c30692ad3bddfc593d20d1e48dfc56e55729d5804c36",
+   "burst": 1
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "235190585bd6c534e2ff471a49ffae46",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "d0000000ffffffffffff246f2857c6df246f2857c6df00437f18fe34abee8747dd1518fe340401235190585bd6c534e2ff471a49ffae46",
+   "burst": 2
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "scope7",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "80000000ffffffffffff246f2850b467246f2850b46700e8000000000000000064002104000673636f706537",
+   "burst": 3
+  },
+  {
+   "frame": "Data",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "08000000c186386cf1d6246f28b00a5c246f28b00a5c0024800b38ed5748e3cb317d92d7dbab2d39",
+   "burst": 4
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "5b2b60bceda702db569416204852e1f600647a",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "d0000000ffffffffffff246f28b67fc8246f28b67fc800c77f18fe34c8836534dd1818fe3404015b2b60bceda702db569416204852e1f600647a",
+   "burst": 5
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "d910af0bdd",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "d0000000ffffffffffff246f287caf2c246f287caf2c00c97f18fe34be8c1154dd0a18fe340401d910af0bdd",
+   "burst": 6
+  },
+  {
+   "frame": "Data",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "0800000090e0519c7cb3246f28e43610246f28e4361000a3cbe6fbe16c815b33dacb01fa7fbc9f",
+   "burst": 7
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "d42e413c3e",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "d0000000ffffffffffff246f28eb0cb1246f28eb0cb100e67f18fe3464855f60dd0a18fe340401d42e413c3e",
+   "burst": 8
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "b20d3901862fae1a29a78e72",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "d0000000ffffffffffff246f282b2ee7246f282b2ee700fa7f18fe3441869214dd1118fe340401b20d3901862fae1a29a78e72",
+   "burst": 9
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "lab-ap",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "80000000ffffffffffff246f2805f753246f2805f753007100000000000000006400210400066c61622d6170",
+   "burst": 10
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "58b1f98d21d0bcf48d086926e2be02b14ca483",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "d0000000ffffffffffff246f288ed54c246f288ed54c00747f18fe348da24a0edd1818fe34040158b1f98d21d0bcf48d086926e2be02b14ca483",
+   "burst": 11
+  },
+  {
+   "frame": "Data",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "0800000042f857e5736e246f2818f995246f2818f995000386125f22f7f784da",
+   "burst": 12
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "ad3d3a05d15d8ad22cbd",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "d0000000ffffffffffff246f28eadde1246f28eadde100b97f18fe3451660b23dd0f18fe340401ad3d3a05d15d8ad22cbd",
+   "burst": 13
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "6be99374cb8f7cf163eb2c6fc008",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "d0000000ffffffffffff246f286392a6246f286392a600167f18fe34b26b2003dd1318fe3404016be99374cb8f7cf163eb2c6fc008",
+   "burst": 14
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "espsdr-web",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "80000000ffffffffffff246f28a8d63e246f28a8d63e0092000000000000000064002104000a6573707364722d776562",
+   "burst": 15
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "a6c32c7a247b281f9d8ebba72594a5f3",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "d0000000ffffffffffff246f2863f525246f2863f52500d67f18fe34c4696d4fdd1518fe340401a6c32c7a247b281f9d8ebba72594a5f3",
+   "burst": 16
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "574a3e32bc",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "d0000000ffffffffffff246f283912fe246f283912fe00b37f18fe34d3f069d3dd0a18fe340401574a3e32bc",
+   "burst": 17
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "192ce277",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "d0000000ffffffffffff246f28bb9a68246f28bb9a6800a77f18fe344665ccaadd0918fe340401192ce277",
+   "burst": 18
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "lab-ap",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "80000000ffffffffffff246f28f9a818246f28f9a818005400000000000000006400210400066c61622d6170",
+   "burst": 19
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "2942ba1dbf911bb276d6",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "d0000000ffffffffffff246f28708483246f28708483008a7f18fe3479f65cbedd0f18fe3404012942ba1dbf911bb276d6",
+   "burst": 20
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "44d5d8738a59e118ccc16521bae6ff8b9850",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "d0000000ffffffffffff246f286f2a25246f286f2a2500657f18fe340d9327c1dd1718fe34040144d5d8738a59e118ccc16521bae6ff8b9850",
+   "burst": 21
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "node-11",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "80000000ffffffffffff246f286cca6e246f286cca6e00c600000000000000006400210400076e6f64652d3131",
+   "burst": 22
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "ESP-AP",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "80000000ffffffffffff246f286bb573246f286bb57300cf00000000000000006400210400064553502d4150",
+   "burst": 23
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "lab-ap",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "80000000ffffffffffff246f280219dd246f280219dd003000000000000000006400210400066c61622d6170",
+   "burst": 24
+  },
+  {
+   "frame": "Data",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "080000003dfd566800e0246f281fa077246f281fa077007dd67a59a873c185fd09aa56",
+   "burst": 25
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "espsdr-web",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "80000000ffffffffffff246f280abee8246f280abee800db000000000000000064002104000a6573707364722d776562",
+   "burst": 26
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "lab-ap",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "80000000ffffffffffff246f28993edb246f28993edb00b400000000000000006400210400066c61622d6170",
+   "burst": 27
+  },
+  {
+   "frame": "Data",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "08000000d541901dc5ab246f283f2648246f283f26480095e5d8d007",
+   "burst": 28
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "scope7",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "80000000ffffffffffff246f288069ab246f288069ab0053000000000000000064002104000673636f706537",
+   "burst": 29
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "scope7",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "80000000ffffffffffff246f28b13a1a246f28b13a1a00f6000000000000000064002104000673636f706537",
+   "burst": 30
+  },
+  {
+   "frame": "Data",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "080000008d828ee52d07246f28f52646246f28f52646004682ee04a94d455530a5bc6c780e",
+   "burst": 31
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "34b6862d2f797f65139ec882f8",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "d0000000ffffffffffff246f28a4a582246f28a4a58200807f18fe34eefe0f42dd1218fe34040134b6862d2f797f65139ec882f8",
+   "burst": 32
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "scope7",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "80000000ffffffffffff246f288bfaa0246f288bfaa0006a000000000000000064002104000673636f706537",
+   "burst": 33
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "9d0efe4b2485cf5106b415db8f6520d0b288445d",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "d0000000ffffffffffff246f28f3f2dd246f28f3f2dd00467f18fe34994212b2dd1918fe3404019d0efe4b2485cf5106b415db8f6520d0b288445d",
+   "burst": 34
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "scope7",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "80000000ffffffffffff246f28f2da0f246f28f2da0f00e5000000000000000064002104000673636f706537",
+   "burst": 35
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "node-11",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "80000000ffffffffffff246f28a8f8cf246f28a8f8cf005300000000000000006400210400076e6f64652d3131",
+   "burst": 36
+  },
+  {
+   "frame": "Data",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "080000002649d7eb4005246f28d918ac246f28d918ac0081a727969f585ce8197be642",
+   "burst": 37
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "ba291c29ea4e7ccdebecbd13920766e2b92f1b69e3",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "d0000000ffffffffffff246f28335522246f2833552200db7f18fe34815a9859dd1a18fe340401ba291c29ea4e7ccdebecbd13920766e2b92f1b69e3",
+   "burst": 38
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "3f392e7c74be5b54537226b68c11b2",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "d0000000ffffffffffff246f28eeacc5246f28eeacc5004e7f18fe3433731e60dd1418fe3404013f392e7c74be5b54537226b68c11b2",
+   "burst": 39
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "6c97dc51f4c21453b221",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "d0000000ffffffffffff246f283fc19d246f283fc19d00147f18fe34f447e815dd0f18fe3404016c97dc51f4c21453b221",
+   "burst": 40
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "ESP-AP",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "80000000ffffffffffff246f280a07ef246f280a07ef00fb00000000000000006400210400064553502d4150",
+   "burst": 41
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "ESP-AP",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "80000000ffffffffffff246f285b1a24246f285b1a24008200000000000000006400210400064553502d4150",
+   "burst": 42
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "f346fe516ee1",
+   "channel": 6,
+   "center_mhz": 2436,
+   "raw": "d0000000ffffffffffff246f28722022246f2872202200b17f18fe347812791cdd0b18fe340401f346fe516ee1",
+   "burst": 43
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "node-11",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "80000000ffffffffffff246f28cff9ef246f28cff9ef009400000000000000006400210400076e6f64652d3131",
+   "burst": 44
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "espsdr-web",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "80000000ffffffffffff246f2824add7246f2824add700a3000000000000000064002104000a6573707364722d776562",
+   "burst": 45
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "ESP-AP",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "80000000ffffffffffff246f28c22c63246f28c22c63002f00000000000000006400210400064553502d4150",
+   "burst": 46
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "857da1966e9416f781a88c4ae9eb81bbcbdf6b32",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "d0000000ffffffffffff246f28cc210f246f28cc210f00547f18fe3408b8d8d0dd1918fe340401857da1966e9416f781a88c4ae9eb81bbcbdf6b32",
+   "burst": 47
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "node-11",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "80000000ffffffffffff246f2872b992246f2872b992000a00000000000000006400210400076e6f64652d3131",
+   "burst": 48
+  },
+  {
+   "frame": "Data",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "08000000e7ba6e599207246f283da986246f283da986003510ac095064351eaa2390",
+   "burst": 49
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "ESP-AP",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "80000000ffffffffffff246f286ea257246f286ea257000b00000000000000006400210400064553502d4150",
+   "burst": 50
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "node-11",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "80000000ffffffffffff246f2801a6c7246f2801a6c700f800000000000000006400210400076e6f64652d3131",
+   "burst": 51
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "scope7",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "80000000ffffffffffff246f28169ca3246f28169ca3007c000000000000000064002104000673636f706537",
+   "burst": 52
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "e895b25332b9",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "d0000000ffffffffffff246f28245f08246f28245f0800ad7f18fe34af4a4318dd0b18fe340401e895b25332b9",
+   "burst": 53
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "lab-ap",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "80000000ffffffffffff246f28fbaae6246f28fbaae6000f00000000000000006400210400066c61622d6170",
+   "burst": 54
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "scope7",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "80000000ffffffffffff246f2886f7de246f2886f7de00c2000000000000000064002104000673636f706537",
+   "burst": 55
+  },
+  {
+   "frame": "ESP-NOW",
+   "payload": "f698e0e9065a5a398cc6cae6a4c732e586",
+   "channel": 1,
+   "center_mhz": 2411,
+   "raw": "d0000000ffffffffffff246f28c5d8e7246f28c5d8e7003d7f18fe34d030409add1618fe340401f698e0e9065a5a398cc6cae6a4c732e586",
+   "burst": 56
+  },
+  {
+   "frame": "Data",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "0800000093f890b5f49d246f2812f526246f2812f52600065959e4747d75fbadd4076d",
+   "burst": 57
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "lab-ap",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "80000000ffffffffffff246f2824f6f4246f2824f6f400a900000000000000006400210400066c61622d6170",
+   "burst": 58
+  },
+  {
+   "frame": "Beacon",
+   "ssid": "ESP-AP",
+   "channel": 11,
+   "center_mhz": 2461,
+   "raw": "80000000ffffffffffff246f28214d2b246f28214d2b005c00000000000000006400210400064553502d4150",
+   "burst": 59
+  }
+ ]
+}
