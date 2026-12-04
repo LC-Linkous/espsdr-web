@@ -22,22 +22,26 @@
  */
 
 import { decodeBle } from './ble.js';
+import { decode802154 } from './ieee802154.js';
+import { decodeWifi } from './ieee80211.js';
 import { channelize } from './dsp.js';
 
 export const DECODERS = {
   'ble-adv': { name: 'BLE advertising', decode: decodeBle },
-  // phase 4+: 'ieee802154', 'wifi-dsss', 'wifi-ofdm'
+  'ieee802154': { name: '802.15.4 / Zigbee / Thread', decode: decode802154 },
+  'wifi-dsss': { name: 'Wi‑Fi 802.11b / ESP‑NOW', decode: decodeWifi },
+  // phase 6: 'wifi-ofdm'
 };
 
 /** Per-burst scratch space shared across decoders. */
 export class DecodeContext {
   constructor(frame) { this.frame = frame; this._chan = new Map(); }
 
-  /** Channelize to baseband at outRate, memoized by (offsetHz, outRate). */
-  channel(offsetHz, outRate) {
-    const key = offsetHz + '|' + outRate;
+  /** Channelize to baseband at outRate, memoized by (offsetHz, outRate, cutoffHz). */
+  channel(offsetHz, outRate, cutoffHz = 0.65e6) {
+    const key = offsetHz + '|' + outRate + '|' + cutoffHz;
     let c = this._chan.get(key);
-    if (!c) { c = channelize(this.frame.iq, this.frame.rateHz, offsetHz, outRate); this._chan.set(key, c); }
+    if (!c) { c = channelize(this.frame.iq, this.frame.rateHz, offsetHz, outRate, cutoffHz); this._chan.set(key, c); }
     return c;
   }
 }

@@ -12,21 +12,34 @@ import { $ } from '../plot/dom.js';
 import { Cal } from '../plot/cal.js';
 import { toJson, toPcap } from '../decode/export.js';
 import { ADV_CHANNELS } from '../decode/ble.js';
+import { Z154_CHANNELS } from '../decode/ieee802154.js';
+import { WIFI_CHANNELS } from '../decode/ieee80211.js';
+
+// Channel plan each decoder hops across in auto mode. A decoder with no entry
+// (or whose signal fills the whole span) is left on whatever the user tuned.
+const HOP_CHANNELS = { 'ble-adv': ADV_CHANNELS, 'ieee802154': Z154_CHANNELS, 'wifi-dsss': WIFI_CHANNELS };
 
 const MAX_KEPT = 5000;     // packets kept for export
 const MAX_ROWS = 200;      // rows shown
 const HOP_DWELL_MS = 3000; // dwell per channel in auto mode — wall-clock, so it
                            // means the same on hardware (~18 bursts) and sim
 
-// The sample rate a decoder's channelizer needs the capture rate to be a
-// multiple of. The toggle picks the LOWEST available such rate, which is the
-// longest listen window per burst — the best duty cycle (audit item 4).
-const DECODER_UNIT_RATE = { 'ble-adv': 4e6 };
+// How each decoder prefers its capture rate. `unit`: the rate must be a
+// multiple of it (the channelizer decimates by an integer), and the lowest
+// such rate gives the longest listen window. `min`: any rate at or above this
+// works (the decoder channelizes without decimation), and again the lowest is
+// the longest window — used by Wi-Fi, which needs ~20 MHz of span but no exact
+// ratio. Either way the toggle picks the lowest qualifying rate (audit item 4).
+const DECODER_RATE = {
+  'ble-adv': { unit: 4e6 },
+  'ieee802154': { unit: 4e6 },
+  'wifi-dsss': { min: 16e6 },
+};
 
 export function preferredRate(decoder, rates) {
-  const unit = DECODER_UNIT_RATE[decoder];
-  if (!unit || !rates || !rates.length) return null;
-  const ok = rates.filter(r => r % unit === 0).sort((a, b) => a - b);
+  const cfg = DECODER_RATE[decoder];
+  if (!cfg || !rates || !rates.length) return null;
+  const ok = rates.filter(r => cfg.unit ? r % cfg.unit === 0 : r >= cfg.min).sort((a, b) => a - b);
   return ok.length ? ok[0] : null;
 }
 
@@ -89,6 +102,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     const tr = document.createElement('tr');
     const f = p.fields || {};
     const info = p.truncated ? '(truncated by the end of the burst)'
+      : f.summary != null ? f.summary                                     // 802.15.4: MAC/NWK/6LoWPAN summary
       : [f.name && `“${f.name}”`, f.company, f.txPower != null && `${f.txPower} dBm`].filter(Boolean).join(' · ');
     const cells = [
       (p.t - state.t0).toFixed(1) + ' s', String(p.channel ?? ''), p.type || '',
@@ -118,19 +132,21 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   }
 
   // ---- auto tune + hop ----
-  // With a real board: step across the advertising channels every
+  // With a real board: step across the active decoder's channel plan every
   // HOP_DWELL_MS (offset +2 MHz so the chip's DC spike stays out of the
-  // channel). The channel is recorded per packet. Replay and the simulator are
-  // never retuned. The sample rate is handled separately by applyRateOpt, so
-  // hopping works at any rate (just with worse duty cycle at high rates).
+  // channel — the channelizer mixes it back to baseband). The channel is
+  // recorded per packet. Replay and the simulator are never retuned. The
+  // sample rate is handled separately by applyRateOpt, so hopping works at any
+  // rate (just with worse duty cycle at high rates).
   function hopTick() {
-    if (!ui.auto.checked || state.decoder !== 'ble-adv' || session.simulated || session.replay) return;
+    const plan = HOP_CHANNELS[state.decoder];
+    if (!ui.auto.checked || !plan || session.simulated || session.replay) return;
     const now = performance.now();
     if (state.lastHop && now - state.lastHop < HOP_DWELL_MS) return;
     state.lastHop = now;
-    const ch = ADV_CHANNELS[state.hopI++ % ADV_CHANNELS.length];
+    const ch = plan[state.hopI++ % plan.length];
     setFrequency(ch.mhz + 2);
-    log(`[auto] BLE channel ${ch.ch} (${ch.mhz} MHz, +2 MHz off)`);
+    log(`[auto] ch ${ch.ch} (${ch.mhz} MHz, +2 MHz off)`);
   }
 
   // Optimize the sample rate for the active decoder (audit item 4): a toggle,

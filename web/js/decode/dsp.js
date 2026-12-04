@@ -43,7 +43,7 @@ export function lowpassTaps(cutoff, n, beta = 6) {
  * to outRate. Returns {i, q, rate} as separate Float32Arrays.
  * rate must be an integer multiple of outRate.
  */
-export function channelize(iq, rate, offsetHz, outRate) {
+export function channelize(iq, rate, offsetHz, outRate, cutoffHz = 0.65e6) {
   const dec = Math.round(rate / outRate);
   if (Math.abs(rate / outRate - dec) > 1e-6) throw new Error(`rate ${rate} is not a multiple of ${outRate}`);
   const n = iq.length / 2;
@@ -61,9 +61,10 @@ export function channelize(iq, rate, offsetHz, outRate) {
     if ((j & 1023) === 1023) { const g = 1 / Math.hypot(re, im); re *= g; im *= g; }
   }
 
-  // FIR decimate; cutoff 0.65 MHz ≈ the 99% bandwidth of 1 Msym/s GFSK —
-  // wider lets in noise that pushes the discriminator over the FM threshold
-  const cutoff = 0.65e6 / rate;
+  // FIR decimate. Default cutoff 0.65 MHz ≈ the 99% bandwidth of 1 Msym/s
+  // GFSK (BLE) — wider lets in noise that pushes the discriminator over the
+  // FM threshold. Wideband PHYs (802.15.4 is ~2 MHz) pass a larger cutoffHz.
+  const cutoff = cutoffHz / rate;
   const taps = lowpassTaps(cutoff, Math.min(401, Math.round(3.2 / cutoff) | 1));
   const half = (taps.length - 1) >> 1;
   const outN = Math.floor(n / dec);
