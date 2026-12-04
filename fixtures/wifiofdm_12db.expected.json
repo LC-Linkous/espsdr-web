@@ -1,0 +1,426 @@
+{
+ "snr_db": 12.0,
+ "seed": 5,
+ "packets": [
+  {
+   "rate": 36,
+   "length": 1610,
+   "airtime_us": 380,
+   "channel": 1,
+   "burst": 0
+  },
+  {
+   "rate": 48,
+   "length": 444,
+   "airtime_us": 96,
+   "channel": 6,
+   "burst": 1
+  },
+  {
+   "rate": 12,
+   "length": 830,
+   "airtime_us": 576,
+   "channel": 11,
+   "burst": 2
+  },
+  {
+   "rate": 36,
+   "length": 1566,
+   "airtime_us": 372,
+   "channel": 1,
+   "burst": 3
+  },
+  {
+   "rate": 12,
+   "length": 179,
+   "airtime_us": 144,
+   "channel": 6,
+   "burst": 4
+  },
+  {
+   "rate": 36,
+   "length": 1987,
+   "airtime_us": 464,
+   "channel": 6,
+   "burst": 5
+  },
+  {
+   "rate": 6,
+   "length": 1498,
+   "airtime_us": 2024,
+   "channel": 6,
+   "burst": 6
+  },
+  {
+   "rate": 48,
+   "length": 1927,
+   "airtime_us": 344,
+   "channel": 11,
+   "burst": 7
+  },
+  {
+   "rate": 24,
+   "length": 1016,
+   "airtime_us": 360,
+   "channel": 11,
+   "burst": 8
+  },
+  {
+   "rate": 48,
+   "length": 1286,
+   "airtime_us": 236,
+   "channel": 1,
+   "burst": 9
+  },
+  {
+   "rate": 12,
+   "length": 1434,
+   "airtime_us": 980,
+   "channel": 6,
+   "burst": 10
+  },
+  {
+   "rate": 6,
+   "length": 117,
+   "airtime_us": 180,
+   "channel": 1,
+   "burst": 11
+  },
+  {
+   "rate": 48,
+   "length": 1822,
+   "airtime_us": 328,
+   "channel": 11,
+   "burst": 12
+  },
+  {
+   "rate": 18,
+   "length": 15,
+   "airtime_us": 28,
+   "channel": 6,
+   "burst": 13
+  },
+  {
+   "rate": 54,
+   "length": 1121,
+   "airtime_us": 188,
+   "channel": 1,
+   "burst": 14
+  },
+  {
+   "rate": 54,
+   "length": 1393,
+   "airtime_us": 228,
+   "channel": 6,
+   "burst": 15
+  },
+  {
+   "rate": 18,
+   "length": 1855,
+   "airtime_us": 848,
+   "channel": 1,
+   "burst": 16
+  },
+  {
+   "rate": 12,
+   "length": 933,
+   "airtime_us": 644,
+   "channel": 11,
+   "burst": 17
+  },
+  {
+   "rate": 18,
+   "length": 1211,
+   "airtime_us": 560,
+   "channel": 6,
+   "burst": 18
+  },
+  {
+   "rate": 54,
+   "length": 1853,
+   "airtime_us": 296,
+   "channel": 1,
+   "burst": 19
+  },
+  {
+   "rate": 6,
+   "length": 783,
+   "airtime_us": 1068,
+   "channel": 11,
+   "burst": 20
+  },
+  {
+   "rate": 36,
+   "length": 1106,
+   "airtime_us": 268,
+   "channel": 6,
+   "burst": 21
+  },
+  {
+   "rate": 36,
+   "length": 806,
+   "airtime_us": 200,
+   "channel": 6,
+   "burst": 22
+  },
+  {
+   "rate": 24,
+   "length": 625,
+   "airtime_us": 232,
+   "channel": 11,
+   "burst": 23
+  },
+  {
+   "rate": 9,
+   "length": 1313,
+   "airtime_us": 1192,
+   "channel": 6,
+   "burst": 24
+  },
+  {
+   "rate": 54,
+   "length": 708,
+   "airtime_us": 128,
+   "channel": 1,
+   "burst": 25
+  },
+  {
+   "rate": 54,
+   "length": 1580,
+   "airtime_us": 256,
+   "channel": 1,
+   "burst": 26
+  },
+  {
+   "rate": 12,
+   "length": 107,
+   "airtime_us": 96,
+   "channel": 6,
+   "burst": 27
+  },
+  {
+   "rate": 12,
+   "length": 1892,
+   "airtime_us": 1284,
+   "channel": 1,
+   "burst": 28
+  },
+  {
+   "rate": 36,
+   "length": 1076,
+   "airtime_us": 260,
+   "channel": 1,
+   "burst": 29
+  },
+  {
+   "rate": 6,
+   "length": 964,
+   "airtime_us": 1312,
+   "channel": 1,
+   "burst": 30
+  },
+  {
+   "rate": 54,
+   "length": 1237,
+   "airtime_us": 204,
+   "channel": 6,
+   "burst": 31
+  },
+  {
+   "rate": 48,
+   "length": 484,
+   "airtime_us": 104,
+   "channel": 11,
+   "burst": 32
+  },
+  {
+   "rate": 36,
+   "length": 1892,
+   "airtime_us": 444,
+   "channel": 1,
+   "burst": 33
+  },
+  {
+   "rate": 9,
+   "length": 1982,
+   "airtime_us": 1788,
+   "channel": 11,
+   "burst": 34
+  },
+  {
+   "rate": 24,
+   "length": 1135,
+   "airtime_us": 400,
+   "channel": 1,
+   "burst": 35
+  },
+  {
+   "rate": 12,
+   "length": 158,
+   "airtime_us": 128,
+   "channel": 6,
+   "burst": 36
+  },
+  {
+   "rate": 48,
+   "length": 1601,
+   "airtime_us": 288,
+   "channel": 1,
+   "burst": 37
+  },
+  {
+   "rate": 36,
+   "length": 1034,
+   "airtime_us": 252,
+   "channel": 1,
+   "burst": 38
+  },
+  {
+   "rate": 12,
+   "length": 1207,
+   "airtime_us": 828,
+   "channel": 11,
+   "burst": 39
+  },
+  {
+   "rate": 6,
+   "length": 33,
+   "airtime_us": 68,
+   "channel": 11,
+   "burst": 40
+  },
+  {
+   "rate": 12,
+   "length": 1081,
+   "airtime_us": 744,
+   "channel": 11,
+   "burst": 41
+  },
+  {
+   "rate": 12,
+   "length": 452,
+   "airtime_us": 324,
+   "channel": 1,
+   "burst": 42
+  },
+  {
+   "rate": 54,
+   "length": 294,
+   "airtime_us": 64,
+   "channel": 1,
+   "burst": 43
+  },
+  {
+   "rate": 48,
+   "length": 720,
+   "airtime_us": 144,
+   "channel": 1,
+   "burst": 44
+  },
+  {
+   "rate": 18,
+   "length": 1921,
+   "airtime_us": 876,
+   "channel": 6,
+   "burst": 45
+  },
+  {
+   "rate": 24,
+   "length": 1891,
+   "airtime_us": 652,
+   "channel": 6,
+   "burst": 46
+  },
+  {
+   "rate": 54,
+   "length": 639,
+   "airtime_us": 116,
+   "channel": 11,
+   "burst": 47
+  },
+  {
+   "rate": 9,
+   "length": 1948,
+   "airtime_us": 1756,
+   "channel": 1,
+   "burst": 48
+  },
+  {
+   "rate": 24,
+   "length": 1561,
+   "airtime_us": 544,
+   "channel": 6,
+   "burst": 49
+  },
+  {
+   "rate": 36,
+   "length": 1121,
+   "airtime_us": 272,
+   "channel": 11,
+   "burst": 50
+  },
+  {
+   "rate": 54,
+   "length": 50,
+   "airtime_us": 28,
+   "channel": 6,
+   "burst": 51
+  },
+  {
+   "rate": 9,
+   "length": 943,
+   "airtime_us": 864,
+   "channel": 11,
+   "burst": 52
+  },
+  {
+   "rate": 18,
+   "length": 1821,
+   "airtime_us": 832,
+   "channel": 6,
+   "burst": 53
+  },
+  {
+   "rate": 12,
+   "length": 689,
+   "airtime_us": 484,
+   "channel": 11,
+   "burst": 54
+  },
+  {
+   "rate": 54,
+   "length": 840,
+   "airtime_us": 148,
+   "channel": 6,
+   "burst": 55
+  },
+  {
+   "rate": 48,
+   "length": 1663,
+   "airtime_us": 300,
+   "channel": 6,
+   "burst": 56
+  },
+  {
+   "rate": 54,
+   "length": 192,
+   "airtime_us": 52,
+   "channel": 6,
+   "burst": 57
+  },
+  {
+   "rate": 36,
+   "length": 1321,
+   "airtime_us": 316,
+   "channel": 11,
+   "burst": 58
+  },
+  {
+   "rate": 9,
+   "length": 1855,
+   "airtime_us": 1672,
+   "channel": 11,
+   "burst": 59
+  }
+ ]
+}

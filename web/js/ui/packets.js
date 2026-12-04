@@ -17,7 +17,12 @@ import { WIFI_CHANNELS } from '../decode/ieee80211.js';
 
 // Channel plan each decoder hops across in auto mode. A decoder with no entry
 // (or whose signal fills the whole span) is left on whatever the user tuned.
-const HOP_CHANNELS = { 'ble-adv': ADV_CHANNELS, 'ieee802154': Z154_CHANNELS, 'wifi-dsss': WIFI_CHANNELS };
+const HOP_CHANNELS = { 'ble-adv': ADV_CHANNELS, 'ieee802154': Z154_CHANNELS, 'wifi-dsss': WIFI_CHANNELS, 'wifi-ofdm': WIFI_CHANNELS };
+
+// How far above the channel to tune, to keep the chip's DC spike out of a
+// narrow signal. Wide OFDM is the exception: it leaves its DC subcarrier null,
+// so it tunes dead-centre and the spike lands on an unused bin.
+const HOP_OFFSET = { 'wifi-ofdm': 0 }, HOP_OFFSET_DEFAULT = 2;
 
 const MAX_KEPT = 5000;     // packets kept for export
 const MAX_ROWS = 200;      // rows shown
@@ -34,6 +39,7 @@ const DECODER_RATE = {
   'ble-adv': { unit: 4e6 },
   'ieee802154': { unit: 4e6 },
   'wifi-dsss': { min: 16e6 },
+  'wifi-ofdm': { unit: 20e6 },   // 20 MHz channel → a clean 20 MS/s baseband (20/40/80)
 };
 
 export function preferredRate(decoder, rates) {
@@ -55,7 +61,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     decoder: 'off', packets: [], shown: 0, paused: false,
     bursts: 0, detections: 0, valid: 0, crcFails: 0, truncated: 0,
     busy: false, pending: null, seq: 0, t0: null,
-    hopI: 0, lastHop: 0,
+    hopI: 0, lastHop: 0, airByRate: new Map(),
   };
 
   const worker = new Worker(new URL('../decode/worker.js', import.meta.url), { type: 'module' });
@@ -94,6 +100,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
 
   function addPacket(p) {
     if (p.truncated) state.truncated++; else state.valid++;
+    if (p.airtimeUs && p.rateMbps) state.airByRate.set(p.rateMbps, (state.airByRate.get(p.rateMbps) || 0) + p.airtimeUs);
     if (state.t0 == null) state.t0 = p.t;
     state.packets.push(p);
     if (state.packets.length > MAX_KEPT) state.packets.shift();
@@ -120,6 +127,13 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   function counters() {
     if (state.decoder === 'off') { ui.counters.textContent = ''; ui.counters.classList.remove('warn'); return; }
     let s = `${state.bursts} bursts · ${state.detections} detections · ${state.valid} valid · ${state.truncated} truncated · ${state.crcFails} CRC fail`;
+    // Airtime by rate: the point of the OFDM decoder — who is using the air,
+    // at what rate. Summed captured airtime per PHY rate, fastest first.
+    if (state.decoder === 'wifi-ofdm' && state.airByRate.size) {
+      const parts = [...state.airByRate.entries()].sort((a, b) => b[0] - a[0])
+        .map(([r, us]) => `${r}M ${us >= 1000 ? (us / 1000).toFixed(1) + ' ms' : us + ' µs'}`);
+      s += ` · airtime: ${parts.join(' · ')}`;
+    }
     // Inform, don't hide: on a live board with Optimize rate off, a high sample
     // rate means a short listen window and few packets. Say so, with the gain.
     let warn = false;
@@ -145,8 +159,9 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     if (state.lastHop && now - state.lastHop < HOP_DWELL_MS) return;
     state.lastHop = now;
     const ch = plan[state.hopI++ % plan.length];
-    setFrequency(ch.mhz + 2);
-    log(`[auto] ch ${ch.ch} (${ch.mhz} MHz, +2 MHz off)`);
+    const offMHz = HOP_OFFSET[state.decoder] ?? HOP_OFFSET_DEFAULT;
+    setFrequency(ch.mhz + offMHz);
+    log(`[auto] ch ${ch.ch} (${ch.mhz} MHz${offMHz ? `, +${offMHz} MHz off` : ', centred'})`);
   }
 
   // Optimize the sample rate for the active decoder (audit item 4): a toggle,
@@ -176,7 +191,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   });
   ui.clear.addEventListener('click', () => {
     state.packets = []; state.bursts = 0; state.detections = 0; state.valid = 0;
-    state.crcFails = 0; state.truncated = 0; state.t0 = null;
+    state.crcFails = 0; state.truncated = 0; state.t0 = null; state.airByRate.clear();
     ui.body.replaceChildren(); ui.empty.hidden = false; counters();
   });
 
@@ -185,7 +200,14 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     if (!state.packets.length) { log('⚠ nothing to export yet'); return; }
     const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
     let blob, name;
-    if (ui.format.value === 'pcap') {
+    let pcap = ui.format.value === 'pcap';
+    if (pcap) {
+      // Some decoders (OFDM, which reads only the PHY header) have no MAC bytes
+      // to write — fall back to JSON rather than an empty or bogus pcap.
+      try { toPcap(state.packets.slice(0, 1), state.decoder); }
+      catch { pcap = false; log('[export] no MAC bytes for this decoder — exporting JSON instead of pcap'); }
+    }
+    if (pcap) {
       const { bytes, skipped } = toPcap(state.packets, state.decoder);
       blob = new Blob([bytes], { type: 'application/vnd.tcpdump.pcap' });
       name = `espsdr-${stamp}.pcap`;

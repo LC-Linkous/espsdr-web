@@ -19,6 +19,10 @@ assert.equal(preferredRate('wifi-dsss', [80e6, 40e6, 16e6]), 16e6, 'S3: 16 MS/s,
 assert.equal(preferredRate('wifi-dsss', [80e6, 40e6, 20e6, 10e6, 8e6, 4e6]), 20e6, 'C5: 20 MS/s (10/8/4 too narrow)');
 assert.equal(preferredRate('wifi-dsss', [10e6, 8e6, 4e6]), null, 'nothing wide enough for Wi-Fi');
 
+// Wi-Fi OFDM needs a clean 20 MS/s baseband: lowest capture that's a multiple of 20.
+assert.equal(preferredRate('wifi-ofdm', [80e6, 40e6, 16e6]), 40e6, 'S3: 40 MS/s (16 is not a multiple of 20)');
+assert.equal(preferredRate('wifi-ofdm', [80e6, 40e6, 20e6, 10e6]), 20e6, 'C5: 20 MS/s, the longest clean window');
+
 // duty-cycle sanity: lower rate = longer window for the same 16380-sample burst
 const air = r => 16380 / r;
 assert.ok(air(4e6) > air(16e6) && air(16e6) > air(80e6));

@@ -24,13 +24,14 @@
 import { decodeBle } from './ble.js';
 import { decode802154 } from './ieee802154.js';
 import { decodeWifi } from './ieee80211.js';
+import { decodeWifiOfdm } from './ieee80211g.js';
 import { channelize } from './dsp.js';
 
 export const DECODERS = {
   'ble-adv': { name: 'BLE advertising', decode: decodeBle },
   'ieee802154': { name: '802.15.4 / Zigbee / Thread', decode: decode802154 },
   'wifi-dsss': { name: 'Wi‑Fi 802.11b / ESP‑NOW', decode: decodeWifi },
-  // phase 6: 'wifi-ofdm'
+  'wifi-ofdm': { name: 'Wi‑Fi 802.11a/g (airtime)', decode: decodeWifiOfdm },
 };
 
 /** Per-burst scratch space shared across decoders. */

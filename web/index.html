@@ -175,7 +175,7 @@
   <div class="panelhead">
     <h2>Decoder</h2>
     <span class="paneltools">
-      <select id="decDecoder" aria-label="Decoder"><option value="off" selected>Off</option><option value="ble-adv">BLE advertising</option><option value="ieee802154">802.15.4 / Zigbee / Thread</option><option value="wifi-dsss">Wi‑Fi 802.11b / ESP‑NOW</option></select>
+      <select id="decDecoder" aria-label="Decoder"><option value="off" selected>Off</option><option value="ble-adv">BLE advertising</option><option value="ieee802154">802.15.4 / Zigbee / Thread</option><option value="wifi-dsss">Wi‑Fi 802.11b / ESP‑NOW</option><option value="wifi-ofdm">Wi‑Fi 802.11a/g (airtime)</option></select>
       <label class="inline" title="Steps across the advertising channels every 3 s (live boards only; replay and the simulator are never retuned)"><input type="checkbox" id="decAuto" checked> Auto tune + hop</label>
       <label class="inline" title="Drop a live board to the lowest sample rate the decoder can use — a longer listen window per burst, so more packets land in it. Untick to keep your chosen rate."><input type="checkbox" id="decOptRate" checked> Optimize rate</label>
       <button id="pktPause" class="small">Pause table</button>

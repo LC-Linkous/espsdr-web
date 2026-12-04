@@ -1,0 +1,142 @@
+# Changelog
+
+## Unreleased — phase 6: Wi-Fi OFDM (airtime by rate)
+
+- **802.11a/g OFDM L-SIG decoder** (`web/js/decode/ieee80211g.js`): recovers
+  the PHY rate (6–54 Mbit/s) and length from the SIGNAL field, and the airtime
+  each frame occupies. L-STF autocorrelation detect + coarse CFO → L-LTF fine
+  timing/CFO/channel estimate → 64-FFT → equalize + pilot phase → 48 BPSK soft
+  bits → deinterleave → Viterbi (K=7, 133/171, rate 1/2) → parse + parity.
+  Reads the header only (not the OFDM payload). Per-packet SNR/RSSI.
+- A frame is emitted only when the STF plateau (>0.5), BPSK confidence (>0.85)
+  and L-SIG parity all agree — noise-only bursts yield nothing (0/300 measured).
+- Decoder selectable in the UI; the counter line shows **airtime by rate**.
+  Auto-hop reuses the 1/6/11 plan but tunes OFDM dead-centre (its DC subcarrier
+  is null). The rate optimiser learns a "lowest multiple of 20 MHz" rule for
+  OFDM (clean 20 MS/s baseband): 40 MS/s on the S3, 20 MS/s on the C5. OFDM has
+  no MAC bytes, so export falls back from pcap to JSON for it.
+- `tools/synth_80211g.py`: independent numpy OFDM L-SIG generator (own STF/LTF,
+  interleaver, conv encoder, IFFT modulator) across all 8 rates; only the
+  preamble + L-SIG are modulated (payload left as noise). CI regenerates and
+  decodes it. New gate `wifiofdm_test`; `rate_opt_test` extended.
+- README: OFDM decoder section, roadmap phase 6 done, hardware-recording note.
+
+## Unreleased — phase 5: Wi-Fi 802.11b / ESP-NOW
+
+- **802.11b DSSS decoder** (`web/js/decode/ieee80211.js`): 1 Mbps DBPSK with
+  the 11-chip Barker sequence. Channelises each Wi-Fi channel (1/6/11) to
+  baseband at the capture rate (one symbol = 11 chips = 1 µs = `rate/1e6`
+  samples, so the symbol clock is integer at any rate), recovers chip timing by
+  Barker correlation, differential-DBPSK demods, self-sync descrambles
+  (x^7+x^4+1), locks the SFD, CRC-16 checks the PLCP header, reads the PSDU and
+  checks the 802.11 FCS, then dissects the MAC. Adapts samples-per-symbol to
+  the burst rate; per-packet SNR/RSSI; frames that overrun the burst window are
+  marked truncated with header/addresses kept.
+- **SSID** extraction from beacons/probe-responses; **ESP-NOW** dissector
+  (`espnow.js`) parses the Espressif vendor action frame (OUI 0x18fe34) and
+  pulls the payload byte-for-byte.
+- Decoder selectable in the UI; **Auto tune + hop** adds the Wi-Fi 1/6/11 plan.
+  The rate optimiser learns a "lowest rate ≥ 16 MHz" rule for Wi-Fi (it
+  channelises without decimation, so it needs span, not an exact ratio) —
+  16 MS/s on the S3, 20 MS/s on the C5. pcap export gains
+  `LINKTYPE_IEEE802_11` (105): the MAC frame with its FCS re-appended.
+- `tools/synth_80211b.py`: independent numpy DSSS generator (own Barker,
+  scrambler, CRC-16/FCS-32, chip-rate modulator) emitting beacons with known
+  SSIDs, ESP-NOW frames with known payloads, and data frames, at 20 MS/s so a
+  short frame fits the burst window. CI regenerates it (two seeds) and decodes
+  it. New gate `wifi_test`; `export_test` and `rate_opt_test` extended.
+- README: Wi-Fi section, roadmap phase 5 done, hardware-recording notes for
+  capturing beacons and ESP-NOW (channels, rate/window caveats, 1 Mbps only).
+
+## Unreleased — phase 4: 802.15.4 / Zigbee / Thread
+
+- **802.15.4 O-QPSK/DSSS decoder** (`web/js/decode/ieee802154.js`): preamble +
+  SFD sync, 32-chip PN despread, PHR/PSDU read, FCS (CRC-16) check, and MAC
+  dissection (frame type, PAN, short/extended addresses, seq). Scans every
+  2.4 GHz channel (11–26) that falls inside the span; per-packet SNR/RSSI like
+  the BLE path. ≥99 % on the committed 15 dB fixture in CI (80/80), zero
+  false packets.
+- **Zigbee** (`zigbee.js`) and **Thread/6LoWPAN** (`thread.js`) dissectors run
+  on good-FCS data frames and surface protocol, addresses and header in the
+  packet table's info column. Encrypted payloads resolve to headers only.
+- Decoder selectable in the UI; **Auto tune + hop** now follows the active
+  decoder's channel plan (BLE 37/38/39 or 802.15.4 11–26). pcap export gains
+  `LINKTYPE_IEEE802_15_4_WITHFCS` (195) — the MPDU with FCS re-appended in
+  on-air order, so Wireshark dissects Zigbee/Thread.
+- `tools/synth_802154.py`: independent numpy O-QPSK generator (own PN table and
+  modulator) → SigMF fixture; CI regenerates it and decodes it, cross-checking
+  the two implementations. New gates: `ieee802154_test`, `dissector_test`,
+  `export_test`.
+- README: hardware-recording walkthrough for capturing live 802.15.4 with a
+  C6 transmitter; phase 4 marked done.
+
+## Unreleased — instrument & engine pass (after the audit)
+
+- Decoder runs as a composable engine: a DecodeContext memoizes channelize()
+  per sub-band (phase 4–6 PHYs share it), decodeFrame merges decoders and flags
+  `interesting` on any detection. The FFT/spectrum and recording stay on the
+  main thread on purpose — the worker drops bursts under load, which must never
+  thin the faithful paths.
+- Per-packet SNR/RSSI in the BLE output and packet table (measured SNR tracks
+  the 15 dB fixture to within a dB). RSSI reads dBm when calibrated.
+- Record-on-decode: keep all bursts (default) or only bursts the decoder finds
+  interesting (detection, CRC pass or fail — so hard cases are kept).
+- FFT window selection (Hann / Blackman-Harris / flat-top / rectangular) and
+  optional blind I/Q-imbalance correction for image rejection (spectrum only;
+  the scatter stays raw).
+- dBm calibration: one-point reference offset; only absolute readouts shift,
+  relative metrics are invariant.
+- Min-hold trace; spectrum trace export (CSV) and plot export (PNG).
+- Decoder counters warn when a high sample rate gives poor duty and Optimize
+  rate is off. Header states receive-only and the no-audio/no-wideband limits.
+
+## Unreleased — data-rate & display audit
+
+- Capture, record and decode no longer wait on `requestAnimationFrame`, so they
+  keep running when the tab is backgrounded (rAF suspends there, which used to
+  halt capture and recording). Drawing is throttled to the display separately;
+  under load, frames are draw-skipped, never data-dropped.
+- Waterfall scrolls with a GPU self-blit (`drawImage`) instead of a full-canvas
+  `getImageData`/`putImageData` readback every frame — the audit's biggest
+  per-frame cost.
+- New data-rate readouts: `bursts / s` (real cadence) and `% duty` (duty cycle
+  = air time × cadence). Occupancy shows its window in seconds as well as
+  captures. The simulator now paces itself to the real serial-transfer time
+  (~164 ms/burst at 8-bit), so the readouts read like hardware instead of ~3.6×
+  fast.
+- Auto-hop dwell is time-based (3 s/channel) rather than a burst count, so it
+  means the same on hardware and the simulator.
+- New **Optimize rate** toggle (on by default): drops a live board to the
+  lowest sample rate the active decoder can use, for a longer listen window per
+  burst (better duty cycle). `tests/rate_opt_test.mjs` covers the choice.
+
+## v0.3.0-dev — phases 2 and 3 (unreleased)
+
+- SigMF recording (`.sigmf` archives, ci8/ci16, one capture entry per burst,
+  bit-exact) and in-page replay of recordings through the same views.
+- BLE advertising decoder in a Web Worker: channelizer + FM discriminator +
+  matched filter, access-address search with per-candidate unbiased
+  thresholds, dewhitening, CRC-24; dissects PDU type, AdvA, names,
+  manufacturer IDs. ~4 ms per burst.
+- Packet table (CRC-valid only; truncated marked; honest counters), JSON and
+  pcap export (LINKTYPE_BLUETOOTH_LE_LL — verified against scapy's dissector),
+  auto tune + hop across channels 37/38/39.
+- Diagnostics card: Collect sample → Download JSON (board query replies with
+  timing, three timed test captures, browser/session details) for bug reports;
+  changes nothing on the board.
+- Synthetic fixture generator `tools/synth_ble.py` (independent Python
+  implementation); CI decodes the committed 15 dB fixture (gate: ≥99 %,
+  currently 100/100) and a from-scratch regeneration.
+
+## v0.1.0-dev — phase 1 scaffold
+
+- Repo layout: `web/` is the GitHub Pages root; `tests/` run in CI on every push.
+- Live spectrum, waterfall, time-domain and I/Q views over Web Serial, for any
+  board running ESP-SDR burst firmware. Span, analog filter, FFT size, bit
+  depth, gain/AGC, band overlay (Wi-Fi / BLE / 802.15.4), trace averaging,
+  peak/max hold, persistence, two markers with Δ/power/SNR math, channel
+  occupancy.
+- "Try without hardware": a simulated ESP32-S3 (spectrum views only).
+- Console with a send box that reads its replies; board I/O is serialised.
+- Carried over from espsdr-demo v0.3 (same author); the beacon board, guided
+  labs, data-logging zip and presenter mode stayed behind in the demo.
