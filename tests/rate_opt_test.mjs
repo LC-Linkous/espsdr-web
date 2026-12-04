@@ -14,6 +14,11 @@ assert.equal(preferredRate('ble-adv', [10e6, 6e6]), null, 'none divisible by 4 M
 assert.equal(preferredRate('off', [16e6]), null, 'no decoder, no preference');
 assert.equal(preferredRate('ble-adv', []), null, 'no rates');
 
+// Wi-Fi needs ~20 MHz of span but no exact ratio: lowest rate >= 16 MHz wins.
+assert.equal(preferredRate('wifi-dsss', [80e6, 40e6, 16e6]), 16e6, 'S3: 16 MS/s, longest window that still spans the channel');
+assert.equal(preferredRate('wifi-dsss', [80e6, 40e6, 20e6, 10e6, 8e6, 4e6]), 20e6, 'C5: 20 MS/s (10/8/4 too narrow)');
+assert.equal(preferredRate('wifi-dsss', [10e6, 8e6, 4e6]), null, 'nothing wide enough for Wi-Fi');
+
 // duty-cycle sanity: lower rate = longer window for the same 16380-sample burst
 const air = r => 16380 / r;
 assert.ok(air(4e6) > air(16e6) && air(16e6) > air(80e6));
