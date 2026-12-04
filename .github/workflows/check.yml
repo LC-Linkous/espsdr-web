@@ -40,6 +40,14 @@ jobs:
         run: node tests/pipeline_test.mjs
       - name: "Phase 3 gate: BLE decoder >=99% on the committed 15 dB fixture, SNR tracks fixture"
         run: node tests/ble_test.mjs
+      - name: "Phase 4 gate: 802.15.4 O-QPSK decoder >=99% on the committed 15 dB fixture"
+        run: node tests/ieee802154_test.mjs
+      - name: Zigbee + Thread dissectors
+        run: node tests/dissector_test.mjs
+      - name: "Phase 5 gate: 802.11b DSSS decoder, SSID + ESP-NOW payload byte-for-byte"
+        run: node tests/wifi_test.mjs
+      - name: Packet export (JSON + pcap link types)
+        run: node tests/export_test.mjs
 
   synth:
     name: Fixture generator and decoder agree
@@ -61,3 +69,15 @@ jobs:
         run: |
           python3 tools/synth_ble.py --out "$RUNNER_TEMP/seed2" --snr 15 --bursts 100 --seed 2
           node tests/ble_test.mjs "$RUNNER_TEMP/seed2"
+      - name: Regenerate the 802.15.4 fixture and decode it
+        run: |
+          python3 tools/synth_802154.py --out "$RUNNER_TEMP/z154" --snr 15 --bursts 80 --seed 4
+          node tests/ieee802154_test.mjs "$RUNNER_TEMP/z154"
+      - name: Regenerate the 802.11b fixture and decode it
+        run: |
+          python3 tools/synth_80211b.py --out "$RUNNER_TEMP/wifi" --snr 15 --bursts 60 --seed 3
+          node tests/wifi_test.mjs "$RUNNER_TEMP/wifi"
+      - name: A different Wi-Fi seed decodes too
+        run: |
+          python3 tools/synth_80211b.py --out "$RUNNER_TEMP/wifi2" --snr 15 --bursts 60 --seed 7
+          node tests/wifi_test.mjs "$RUNNER_TEMP/wifi2"
