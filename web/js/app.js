@@ -83,7 +83,7 @@ const occupancy = new OccupancyView($('#occupancy'),
   () => ({ band: $('#occband').value, threshold: Number($('#occthr').value), window: Number($('#occwin').value) }),
   text => { $('#occreadout').textContent = text; });
 const stats = new Stats();
-const VERSION = '0.3.0-dev';
+const VERSION = '1.0.0';
 const recording = initRecorder({
   log, session,
   onReplayFiles: files => startReplay(files),

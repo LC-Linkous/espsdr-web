@@ -1,6 +1,23 @@
 # Changelog
 
-## Unreleased — phase 6: Wi-Fi OFDM (airtime by rate)
+## [1.0.0] — 2026-12-04
+
+First tagged release. A browser SDR for ESP32 boards running ESP-SDR burst
+firmware: live spectrum / waterfall / time-domain / raw-I-Q over Web Serial,
+selectable FFT window and I/Q image rejection, dBm calibration, SigMF record &
+replay, a diagnostics panel, and four packet decoders — BLE advertising,
+802.15.4 (→ Zigbee / Thread), Wi-Fi 802.11b (→ ESP-NOW), and Wi-Fi 802.11a/g
+airtime-by-rate — each validated in CI (15 gates) against an independent
+synthetic signal generator. Receive-only.
+
+Licence settled: **GPL-2.0-only** (`web/js/device/espsdr.js` stays
+GPL-3.0-or-later; see `LICENSES.md`). Open for the next release: real
+over-the-air hardware capture to turn the synthetic fixtures into recorded
+ones, and reconciling the GPLv2/GPLv3 split if redistribution is wanted.
+
+The sections below record the work by phase, newest first.
+
+### phase 6: Wi-Fi OFDM (airtime by rate)
 
 - **802.11a/g OFDM L-SIG decoder** (`web/js/decode/ieee80211g.js`): recovers
   the PHY rate (6–54 Mbit/s) and length from the SIGNAL field, and the airtime
@@ -21,7 +38,7 @@
   decodes it. New gate `wifiofdm_test`; `rate_opt_test` extended.
 - README: OFDM decoder section, roadmap phase 6 done, hardware-recording note.
 
-## Unreleased — phase 5: Wi-Fi 802.11b / ESP-NOW
+### phase 5: Wi-Fi 802.11b / ESP-NOW
 
 - **802.11b DSSS decoder** (`web/js/decode/ieee80211.js`): 1 Mbps DBPSK with
   the 11-chip Barker sequence. Channelises each Wi-Fi channel (1/6/11) to
@@ -48,7 +65,7 @@
 - README: Wi-Fi section, roadmap phase 5 done, hardware-recording notes for
   capturing beacons and ESP-NOW (channels, rate/window caveats, 1 Mbps only).
 
-## Unreleased — phase 4: 802.15.4 / Zigbee / Thread
+### phase 4: 802.15.4 / Zigbee / Thread
 
 - **802.15.4 O-QPSK/DSSS decoder** (`web/js/decode/ieee802154.js`): preamble +
   SFD sync, 32-chip PN despread, PHR/PSDU read, FCS (CRC-16) check, and MAC
@@ -70,7 +87,7 @@
 - README: hardware-recording walkthrough for capturing live 802.15.4 with a
   C6 transmitter; phase 4 marked done.
 
-## Unreleased — instrument & engine pass (after the audit)
+### instrument & engine pass (after the audit)
 
 - Decoder runs as a composable engine: a DecodeContext memoizes channelize()
   per sub-band (phase 4–6 PHYs share it), decodeFrame merges decoders and flags
@@ -90,7 +107,7 @@
 - Decoder counters warn when a high sample rate gives poor duty and Optimize
   rate is off. Header states receive-only and the no-audio/no-wideband limits.
 
-## Unreleased — data-rate & display audit
+### data-rate & display audit
 
 - Capture, record and decode no longer wait on `requestAnimationFrame`, so they
   keep running when the tab is backgrounded (rAF suspends there, which used to
@@ -110,7 +127,7 @@
   lowest sample rate the active decoder can use, for a longer listen window per
   burst (better duty cycle). `tests/rate_opt_test.mjs` covers the choice.
 
-## v0.3.0-dev — phases 2 and 3 (unreleased)
+### phases 2 and 3 (unreleased)
 
 - SigMF recording (`.sigmf` archives, ci8/ci16, one capture entry per burst,
   bit-exact) and in-page replay of recordings through the same views.
@@ -128,7 +145,7 @@
   implementation); CI decodes the committed 15 dB fixture (gate: ≥99 %,
   currently 100/100) and a from-scratch regeneration.
 
-## v0.1.0-dev — phase 1 scaffold
+### phase 1 scaffold
 
 - Repo layout: `web/` is the GitHub Pages root; `tests/` run in CI on every push.
 - Live spectrum, waterfall, time-domain and I/Q views over Web Serial, for any
