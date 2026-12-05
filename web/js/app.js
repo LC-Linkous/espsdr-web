@@ -36,6 +36,7 @@ import { OccupancyView } from './plot/occupancy.js';
 import { Stats } from './plot/stats.js';
 import { Cal } from './plot/cal.js';
 import { BANDS } from './plot/bands.js';
+import { createPanes } from './ui/panes.js';
 
 const log = makeLog($('#log'));
 
@@ -309,27 +310,36 @@ $('#tuneManual').addEventListener('click', () => {
   log('[decode] manual tuning: auto tune + hop and optimize rate are off (tick them in the Packets panel to hand control back)');
 });
 
-// ---- secondary views: one at a time ----
-// A hidden canvas has no size, so its view draws nothing useful until its tab
-// is shown; the next capture (a fraction of a second away) fills it in.
-const tabs = [...document.querySelectorAll('.tab')];
-function showTab(name) {
-  for (const t of tabs) {
-    const on = t.dataset.tab === name;
-    t.setAttribute('aria-selected', String(on));
-    t.tabIndex = on ? 0 : -1;
-    $('#view-' + t.dataset.tab).hidden = !on;
-  }
-}
-tabs.forEach((t, i) => {
-  t.addEventListener('click', () => showTab(t.dataset.tab));
-  t.addEventListener('keydown', e => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
-    showTab(next.dataset.tab); next.focus();
+// ---- theme: dark by default, light on request ----
+// The plots read their colours from the CSS variables on every draw, so they
+// follow the theme at the next capture without being told.
+{
+  const btn = $('#themeToggle'), root = document.documentElement;
+  const show = () => {
+    const light = root.dataset.theme === 'light';
+    btn.textContent = light ? 'Dark theme' : 'Light theme';
+    btn.setAttribute('aria-pressed', String(light));
+  };
+  btn.addEventListener('click', () => {
+    const light = root.dataset.theme !== 'light';
+    if (light) root.dataset.theme = 'light'; else delete root.dataset.theme;
+    try { localStorage.setItem('espsdr-web.theme', light ? 'light' : 'dark'); } catch { /* not remembered, still switches */ }
+    show();
   });
-});
+  show();
+}
 
+// ---- the plot area: 1, 2 or 4 windows ----
+// Each window shows one view; the choice and the layout are remembered.
+const winButtons = [...document.querySelectorAll('[data-layout]')];
+const panes = createPanes($('#panes'), $('#viewStore'), {
+  key: 'espsdr-web.windows',
+  defaults: ['specwf', 'occ', 'time', 'iq'],
+  onChange: layout => { for (const b of winButtons) b.setAttribute('aria-pressed', String(Number(b.dataset.layout) === layout)); },
+});
+for (const b of winButtons) b.addEventListener('click', () => panes.setLayout(Number(b.dataset.layout)));
+// Turning a decoder on brings the packet table on screen beside the plots.
+$('#decDecoder').addEventListener('change', () => { if ($('#decDecoder').value !== 'off') panes.ensure('pkt'); });
 $('#rate').addEventListener('change', () => { spectrum.reset(); packets.refreshHint(); log(`span → ${Number($('#rate').value) / 1e6} MHz`); });
 $('#bw').addEventListener('change', () => log(`analog filter → ${$('#bw').value === 'auto' ? 'auto' : $('#bw').value + ' MHz'}`));
 $('#win').addEventListener('change', () => { spectrum.reset(); log(`FFT window → ${$('#win').selectedOptions[0].textContent}`); });

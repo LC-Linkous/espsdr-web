@@ -5,16 +5,26 @@
 The page is reorganised around what the visitor wants to do; no decoder, DSP
 or protocol code changed.
 
+- **Desktop-first:** the page fills a wide window, with a one-line header.
+- **Windows 1 / 2 / 4:** the plot area shows one, two or four views at once
+  (Spectrum + waterfall, Occupancy, Time domain, I/Q scatter, Packets), the same idea
+  as nanovna-web. Each window picks its view; choosing one that is already
+  open swaps the two. Layout and views are remembered (`web/js/ui/panes.js`).
+- **Tune**, **Display** and **Decode** are one control strip above the
+  windows, with ±5 MHz steps and a channel picker; the readouts sit under
+  the windows.
+- **Packets is a view:** turning a decoder on opens the packet table in a
+  window beside the plots (a second window if only one was open).
+- **Light theme:** a toggle in the header next to About & limits; dark stays
+  the default and the choice is remembered. The plots follow the theme; the
+  console keeps its dark terminal look.
 - One **Source** bar: Connect board, Try simulator and Open recording… sit
   together, with Record / Stop / Download beside the status.
 - **Presets** (Scan 2.4 GHz, Decode BLE / Zigbee-Thread / Wi-Fi-ESP-NOW) set
   the decoder, band overlay and occupancy band in one click.
-- **Tune** and **Display** panels sit beside the spectrum; the readouts sit
-  under it. Tune gains ±5 MHz steps and a channel picker.
 - When a decoder's auto tune + hop or optimize rate is driving a live board,
-  the Tune panel says so, locks frequency / span, and offers "Take manual
+  the strip says so, locks frequency / span, and offers "Take manual
   control".
-- Channel occupancy, time domain and I/Q scatter share one **tabbed** panel.
 - **Packets**: a text filter, and click (or Enter) on a row to see every
   decoded field and the raw bytes. Resume redraws what arrived while paused.
 - Advanced, Recording options, Console and Diagnostics are folded by default.

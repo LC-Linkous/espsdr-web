@@ -310,26 +310,17 @@ body.presenter #iq { aspect-ratio: auto; height: calc(56vh + 6px); max-height: n
 .sourcebar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0; margin-bottom: 0; border-bottom: 1px solid var(--line); }
 .barlabel { font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
 .sourcebar #status { margin-left: 0; flex: 1 1 160px; min-width: 0; max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; order: 0; }
-.recgroup { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
-.recline { margin: 6px 0 14px; min-height: 1.4em; }
+.recgroup { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.sourcebar .recstatus { margin: 0 0 0 auto; min-width: 0; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.presets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 4px 0 0; }
+.presets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 12px 0 0; }
 .presetlead { color: var(--muted); }
 .preset { border-radius: 999px; font-weight: 400; }
 .preset[aria-pressed="true"] { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); font-weight: 700; }
 .presethint { margin: 0; color: var(--faint); font-size: 13px; }
 
-.workgrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 16px; margin-top: 16px; align-items: start; }
-@media (max-width: 860px) { .workgrid { grid-template-columns: 1fr; } }
-.sidecol { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.workgrid #spectrum { height: 240px; }
-.workgrid #waterfall { height: 150px; }
-.workgrid .stats { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin-top: 12px; }
-.workgrid .stats > div { background: var(--bg-2); padding: 8px 10px; }
-.workgrid .stats .n { font-size: 17px; }
 
-.plotwrap { position: relative; }
-.emptystate { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; background: rgba(14, 18, 24, .96); border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); }
+.emptystate { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; background: var(--bg-2); border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); }
 .emptystate p { margin: 0; color: var(--muted); max-width: 26em; }
 .emptystate .emptytitle { color: var(--text); font-size: 20px; font-weight: 700; }
 .emptyactions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 4px; }
@@ -338,9 +329,6 @@ body.presenter #iq { aspect-ratio: auto; height: calc(56vh + 6px); max-height: n
    controls still accept input so settings can be prepared first. */
 body.is-idle .needs-source { opacity: .55; }
 
-.controls.stack { grid-template-columns: 1fr; margin: 0; }
-.controls.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
-.controls.pair > div:last-child { grid-column: 1 / -1; }
 .stepper { display: flex; gap: 6px; }
 .stepper input { flex: 1; min-width: 0; }
 .stepper button { font-family: var(--mono); padding: 6px 10px; }
@@ -351,17 +339,7 @@ details.help { margin-top: 10px; font-size: 14px; }
 details.help summary { font-weight: 400; font-size: 13px; }
 details.help p { margin: 8px 0 0; color: var(--muted); }
 
-.viewpanel { margin-top: 16px; }
-.tabs { display: flex; flex-wrap: wrap; gap: 4px 6px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
-.tab { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font-family: var(--mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; padding: 10px 12px; margin-bottom: -1px; }
-.tab:hover:not(:disabled) { transform: none; background: none; color: var(--text); }
-.tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
-.tabtools { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 10px; }
-.tabtools select { padding: 3px 8px; font-family: var(--mono); font-size: 12px; }
-.viewpanel #occupancy, .viewpanel #timedomain { height: 190px; }
-.viewpanel #iq { width: min(100%, 340px); margin: 0 auto; }
 
-.decpanel .paneltools { flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .pkttools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 .pkttools #pktFilter { flex: 1 1 220px; min-width: 0; font-family: var(--mono); font-size: 13px; }
 .pkttools #pktShown { margin: 0; font-family: var(--mono); font-size: 12px; color: var(--faint); }
@@ -385,3 +363,100 @@ details.fold .termpanel, details.fold .controls { margin-top: 0; }
 /* the header grid backdrop bleeds 24px past .wrap; clip it so phones do not scroll sideways */
 html, body { overflow-x: clip; }
 @media (max-width: 600px) { .sourcebar { position: static; } }
+
+/* ---- desktop first: use the monitor ----------------------------------------
+   The page is a tool people sit in front of, so it fills a wide window: a
+   one-line header, then spectrum + packets on the left and tune / views /
+   display in a fixed sidebar on the right. */
+.wrap { max-width: 1840px; padding: 0 28px 40px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; padding: 16px 0 0; }
+header .eyebrow { display: none; }
+header h1 { font-size: 24px; margin: 0; }
+header .tag { flex: 1 1 320px; margin: 0; font-size: 15px; max-width: none; }
+header nav { border-bottom: 0; margin: 0; }
+header nav a { padding: 4px 2px; }
+
+/* ---- control strip: Tune and Display in one row above the plots ---- */
+.strip { margin-top: 14px; padding: 14px 18px; }
+.stripgroups { display: flex; flex-wrap: wrap; gap: 14px 40px; }
+.stripgroup { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.stripgroup h2 { margin: 26px 0 0; min-width: 4.5em; }
+.controls.row { display: flex; flex-wrap: wrap; gap: 10px 14px; margin: 0; align-items: flex-start; }
+.controls.row > div { min-width: 0; }
+.controls.row input[type=number] { width: 7em; }
+.controls.row select { width: auto; max-width: 15em; }
+.controls.row .stepper input { width: 6em; flex: 0 0 auto; }
+.controls.row input[type=range] { width: 12em; }
+/* trace mode, persistence and reset sit on one line in the strip */
+.controls.row > div:has(#hold) { display: grid; grid-template-columns: repeat(3, auto); column-gap: 12px; align-items: center; }
+.controls.row > div:has(#hold) > label:first-child { grid-column: 1 / -1; }
+.controls.row > div:has(#hold) > * { margin-top: 0; }
+.strip .tunenote { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+
+/* ---- plot area: 1 / 2 / 4 windows ---- */
+.plotarea { margin-top: 14px; }
+.winsel { display: inline-flex; align-items: center; gap: 6px; }
+.winsel button { font-family: var(--mono); min-width: 2.4em; justify-content: center; }
+.winsel button[aria-pressed="true"], .paneview[aria-pressed="true"] { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+.winhint { margin: 0; font-size: 13px; color: var(--faint); }
+.paneswrap { position: relative; }
+.panes { display: grid; gap: 14px; grid-template-columns: 1fr; --pane-h: clamp(400px, 50vh, 720px); }
+.panes[data-layout="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); --pane-h: clamp(340px, 44vh, 640px); }
+.panes[data-layout="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); --pane-h: clamp(220px, 25vh, 400px); }
+.pane { min-width: 0; }
+.pane-head { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-bottom: 6px; }
+.paneview { padding: 3px 10px; font-size: 12px; font-weight: 400; }
+.viewblock { min-width: 0; }
+.viewblock .viewtools { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 6px; min-height: 28px; align-items: center; }
+.viewblock .viewtools select { padding: 3px 8px; font-family: var(--mono); font-size: 12px; }
+.viewfoot { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; min-height: 2.6em; }
+.pane #spectrum { height: calc(var(--pane-h) * .58); }
+.pane #waterfall { height: calc(var(--pane-h) * .42 - 46px); margin-top: 0; }
+.pane #occupancy, .pane #timedomain { height: calc(var(--pane-h) - 62px); }
+.pane #iq { height: calc(var(--pane-h) - 28px); width: auto; max-width: 100%; margin: 0 auto; }
+
+/* ---- light theme ------------------------------------------------------------
+   Dark stays the default. The toggle in the header sets data-theme="light" on
+   <html>; everything below is the same variables with light values, chosen so
+   body text, labels and the accent all keep at least 4.5:1 on their ground. */
+:root { color-scheme: dark; }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg:          #f3f5f8;
+  --bg-2:        #e9edf2;
+  --card:        #ffffff;
+  --card-hover:  #f0f3f7;
+  --line:        #d3d9e3;
+  --line-strong: #aeb9c9;
+  --text:        #17202b;
+  --muted:       #465160;
+  --faint:       #5b6676;
+  --cyan:    #0b6f8a;
+  --magenta: #b4175c;
+  --green:   #17753a;
+  --yellow:  #8f5a00;
+  --cyan-dim:    rgba(11, 111, 138, .12);
+  --magenta-dim: rgba(180, 23, 92, .10);
+  --green-dim:   rgba(23, 117, 58, .12);
+  --yellow-dim:  rgba(143, 90, 0, .12);
+  --accent-ink:  #ffffff;
+  --err:   #b42318;
+}
+/* the console keeps its terminal look in both themes */
+:root[data-theme="light"] .termpanel, :root[data-theme="light"] .fwlog {
+  color-scheme: dark;
+  --text: #e8ebf0; --muted: #9aa3b2; --faint: #8b94a3; --line: #273040; --line-strong: #36425a; --bg-2: #141a22; --card: #171e28; --card-hover: #1c2430;
+  --cyan: #22d3ee; --magenta: #f472b6; --green: #4ade80; --yellow: #facc15;
+  color: var(--text);
+}
+:root[data-theme="light"] button.on, :root[data-theme="light"] #recStart.on { color: #ffffff; }
+:root[data-theme="light"] .panel { box-shadow: 0 1px 2px rgba(23, 32, 43, .06); }
+header nav #themeToggle { font-weight: 400; margin-right: 6px; }
+
+/* ---- packets as a window view; the decoder choice lives in the strip ---- */
+.decctl { align-items: center; padding-top: 22px; }
+.decctl select { font-family: var(--mono); font-size: 13px; }
+.pktview #decCounters { margin: 0 0 6px; min-height: 1.4em; }
+.pktview .pkttools { margin-bottom: 8px; }
+.pktview #pktEmpty { margin: 0 0 8px; font-size: 14px; }
+.pane .pktwrap { max-height: none; height: calc(var(--pane-h) - 84px); }

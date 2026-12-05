@@ -8,7 +8,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1.1.0">
+<script>
+  // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
+  try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
+</script>
+<link rel="stylesheet" href="css/style.css?v=1.1.4">
 </head>
 <body>
 <div class="wrap">
@@ -19,6 +23,7 @@
   <p class="tag"><strong>Receive-only.</strong> A browser SDR for ESP32 boards running <a href="https://github.com/ESPARGOS/esp-sdr">ESP-SDR</a>:
     spectrum, waterfall and packet decoding over Web Serial.</p>
   <nav aria-label="Page">
+    <button id="themeToggle" class="small" type="button" aria-pressed="false" title="Switch between the dark and light theme">Light theme</button>
     <a href="https://github.com/LC-Linkous/espsdr-web#scope-and-limits">About &amp; limits</a>
     <a href="https://github.com/LC-Linkous/espsdr-web">Source</a>
     <a href="https://github.com/LC-Linkous/hackrf-web">hackrf-web</a>
@@ -33,13 +38,13 @@
   <input type="file" id="replayFile" accept=".sigmf,.sigmf-meta,.sigmf-data" multiple hidden>
   <button id="disconnect" hidden>Disconnect</button>
   <span id="status">Not connected</span>
+  <span id="recStatus" class="recstatus">Connect or start the simulator, then record.</span>
   <span class="recgroup">
     <button id="recStart" class="small" disabled>● Record</button>
     <button id="recStop" class="small" disabled>■ Stop</button>
     <button id="recDownload" class="small" disabled>Download .sigmf</button>
   </span>
 </div>
-<div id="recStatus" class="recstatus recline">Connect or start the simulator, then record.</div>
 
 <div class="note" id="nowebserial" hidden>
   This browser can’t open USB serial ports. Use <strong>Chrome</strong> or <strong>Edge</strong> on a laptop or desktop
@@ -52,56 +57,18 @@
   <button class="preset" data-preset="ble" aria-pressed="false" title="BLE advertising decoder, BLE overlay and occupancy">Decode BLE advertising</button>
   <button class="preset" data-preset="z154" aria-pressed="false" title="802.15.4 decoder with Zigbee and Thread dissectors, 802.15.4 overlay and occupancy">Decode Zigbee / Thread</button>
   <button class="preset" data-preset="wifi" aria-pressed="false" title="802.11b DSSS decoder with ESP-NOW, Wi-Fi overlay and occupancy">Decode Wi‑Fi / ESP‑NOW</button>
-  <span class="hint presethint">Sets the decoder, band overlay and occupancy band together.</span>
 </div>
 
-<div class="workgrid">
-  <div class="panel">
-    <div class="panelhead">
-      <h2>Spectrum + waterfall</h2>
-      <span class="paneltools">
-        <button id="specCsv" class="small" title="Download the current averaged trace (and hold, if on) as CSV">CSV</button>
-        <button id="specPng" class="small" title="Download the spectrum plot as a PNG">PNG</button>
-      </span>
-    </div>
-    <div class="plotwrap">
-      <canvas id="spectrum" width="620" height="180" title="Click to tune here · Shift-click to place a marker (up to 2)"></canvas>
-      <div class="spechint">click to tune · shift-click for a marker · <span id="specreadout"></span><br><span id="markerreadout" class="markermath"></span></div>
-      <canvas id="waterfall" width="620" height="120"></canvas>
-      <div class="emptystate" id="emptyState">
-        <p class="emptytitle">Nothing to show yet</p>
-        <p>Plug in a board over USB, run the simulator, or open a .sigmf recording.</p>
-        <div class="emptyactions">
-          <button id="emptyConnect" class="primary">Connect board</button>
-          <button id="emptySim">Try simulator</button>
-        </div>
-      </div>
-    </div>
-    <div class="stats">
-  <div title="Real capture cadence — link-bound (~6/s on hardware at 8-bit; the simulator runs faster)"><div class="n" id="fps">—</div><div class="k">bursts / s</div></div>
-  <div title="Duty cycle: the share of wall-clock time actually spent listening. One burst is a short window; the link spends the rest shipping it, so you hear a fraction of a percent of the air. Lower sample rate = longer window = higher duty. (Distinct from the time-domain 'on air %', which is how full one captured window is.)"><div class="n" id="duty">—</div><div class="k">% duty</div></div>
-  <div><div class="n" id="rbw">—</div><div class="k">kHz / bin</div></div>
-  <div><div class="n" id="peak">—</div><div class="k">peak MHz</div></div>
-  <div><div class="n" id="peakdb">—</div><div class="k" id="peakUnit">peak dBFS</div></div>
-  <div><div class="n" id="retries">—</div><div class="k">retries</div></div>
-</div>
-    <details class="help">
-      <summary>What do these numbers mean?</summary>
-      <p><strong>Bursts / s</strong> is how many captures arrive each second; the serial link sets it (about 6 on hardware at 8-bit).</p>
-      <p><strong>% duty</strong> is the share of time the radio is actually listening. One burst is a short window and the link spends the rest shipping it, so a lower sample rate means a longer window and a higher duty.</p>
-      <p><strong>kHz / bin</strong> is the width of one FFT bin. <strong>Peak</strong> is the strongest bin in the last burst. <strong>Retries</strong> counts captures the page had to ask for again.</p>
-    </details>
-  </div>
-
-  <div class="sidecol">
-    <div class="panel needs-source">
-      <h2>Tune</h2>
+<div class="panel strip needs-source">
       <div class="tunenote" id="tuneAuto" hidden>
         <strong>The decoder is tuning for you</strong>
         <span id="tuneAutoText"></span>
         <button id="tuneManual" class="small">Take manual control</button>
       </div>
-      <div class="controls stack">
+  <div class="stripgroups">
+    <div class="stripgroup">
+      <h2>Tune</h2>
+      <div class="controls row">
         <div>
           <label for="freq" title="ESP-SDR accepts 100–6000 MHz, but reception outside the chip's front-end range is best-effort: the C5 also receives 5 GHz">Center frequency (MHz)</label>
           <div class="stepper">
@@ -125,9 +92,9 @@
   </div>
       </div>
     </div>
-    <div class="panel needs-source">
+    <div class="stripgroup">
       <h2>Display</h2>
-      <div class="controls pair">
+      <div class="controls row">
   <div>
     <label for="floor">Floor (dBFS)</label>
     <input type="number" id="floor" value="-110" step="5">
@@ -147,22 +114,74 @@
   <div>
     <label for="hold">Trace</label>
     <select id="hold"><option value="live" selected>Live</option><option value="peak">+ peak hold (decays)</option><option value="max">+ max hold (frozen)</option><option value="min">+ min hold (frozen)</option></select>
-    <label class="inline" style="margin-top:6px" title="Colour each point by how often the spectrum has been there lately — rare bursts stay visible under the trace"><input type="checkbox" id="persist"> persistence</label>
-    <button id="holdreset" class="small" style="margin-top:6px" disabled>Reset hold</button>
+    <label class="inline" title="Colour each point by how often the spectrum has been there lately — rare bursts stay visible under the trace"><input type="checkbox" id="persist"> persistence</label>
+    <button id="holdreset" class="small" disabled>Reset hold</button>
   </div>
+      </div>
+    </div>
+    <div class="stripgroup">
+      <h2>Decode</h2>
+      <div class="controls row decctl">
+      <select id="decDecoder" aria-label="Decoder"><option value="off" selected>Decoder off</option><option value="ble-adv">BLE advertising</option><option value="ieee802154">802.15.4 / Zigbee / Thread</option><option value="wifi-dsss">Wi‑Fi 802.11b / ESP‑NOW</option><option value="wifi-ofdm">Wi‑Fi 802.11a/g (airtime)</option></select>
+      <label class="inline" title="Steps across the decoder's channels every 3 s (live boards only; replay and the simulator are never retuned)"><input type="checkbox" id="decAuto" checked> Auto tune + hop</label>
+      <label class="inline" title="Drop a live board to the lowest sample rate the decoder can use — a longer listen window per burst, so more packets land in it. Untick to keep your chosen rate."><input type="checkbox" id="decOptRate" checked> Optimize rate</label>
       </div>
     </div>
   </div>
 </div>
 
-<div class="panel viewpanel needs-source">
-  <div class="tabs" role="tablist" aria-label="More views">
-    <button class="tab" role="tab" id="tab-occ" data-tab="occ" aria-controls="view-occ" aria-selected="true">Channel occupancy</button>
-    <button class="tab" role="tab" id="tab-time" data-tab="time" aria-controls="view-time" aria-selected="false" tabindex="-1">Time domain</button>
-    <button class="tab" role="tab" id="tab-iq" data-tab="iq" aria-controls="view-iq" aria-selected="false" tabindex="-1">I/Q scatter</button>
+<div class="panel plotarea">
+  <div class="panelhead">
+    <div class="winsel" role="group" aria-label="Windows">
+      <span class="barlabel">Windows</span>
+      <button class="small" data-layout="1" aria-pressed="true" title="One window">1</button>
+      <button class="small" data-layout="2" aria-pressed="false" title="Two windows side by side">2</button>
+      <button class="small" data-layout="4" aria-pressed="false" title="Four windows">4</button>
+    </div>
+    <span class="hint winhint">Each window shows one view. Picking a view that is already open swaps the two windows.</span>
   </div>
-  <div class="tabpanel" role="tabpanel" id="view-occ" aria-labelledby="tab-occ">
-    <div class="tabtools">
+  <div class="paneswrap">
+    <div class="panes" id="panes" data-layout="1"></div>
+      <div class="emptystate" id="emptyState">
+        <p class="emptytitle">Nothing to show yet</p>
+        <p>Plug in a board over USB, run the simulator, or open a .sigmf recording.</p>
+        <div class="emptyactions">
+          <button id="emptyConnect" class="primary">Connect board</button>
+          <button id="emptySim">Try simulator</button>
+        </div>
+      </div>
+  </div>
+  <div class="stats">
+  <div title="Real capture cadence — link-bound (~6/s on hardware at 8-bit; the simulator runs faster)"><div class="n" id="fps">—</div><div class="k">bursts / s</div></div>
+  <div title="Duty cycle: the share of wall-clock time actually spent listening. One burst is a short window; the link spends the rest shipping it, so you hear a fraction of a percent of the air. Lower sample rate = longer window = higher duty. (Distinct from the time-domain 'on air %', which is how full one captured window is.)"><div class="n" id="duty">—</div><div class="k">% duty</div></div>
+  <div><div class="n" id="rbw">—</div><div class="k">kHz / bin</div></div>
+  <div><div class="n" id="peak">—</div><div class="k">peak MHz</div></div>
+  <div><div class="n" id="peakdb">—</div><div class="k" id="peakUnit">peak dBFS</div></div>
+  <div><div class="n" id="retries">—</div><div class="k">retries</div></div>
+</div>
+    <details class="help">
+      <summary>What do these numbers mean?</summary>
+      <p><strong>Bursts / s</strong> is how many captures arrive each second; the serial link sets it (about 6 on hardware at 8-bit).</p>
+      <p><strong>% duty</strong> is the share of time the radio is actually listening. One burst is a short window and the link spends the rest shipping it, so a lower sample rate means a longer window and a higher duty.</p>
+      <p><strong>kHz / bin</strong> is the width of one FFT bin. <strong>Peak</strong> is the strongest bin in the last burst. <strong>Retries</strong> counts captures the page had to ask for again.</p>
+    </details>
+</div>
+
+<!-- The views. Each block is moved into whichever window selects it; the rest wait here. -->
+<div id="viewStore" hidden>
+  <div class="viewblock" data-view="specwf" data-label="Spectrum + waterfall">
+    <canvas id="spectrum" width="620" height="180" title="Click to tune here · Shift-click to place a marker (up to 2)"></canvas>
+    <div class="spechint viewfoot">
+      <span>click to tune · shift-click for a marker · <span id="specreadout"></span><br><span id="markerreadout" class="markermath"></span></span>
+      <span class="paneltools">
+        <button id="specCsv" class="small" title="Download the current averaged trace (and hold, if on) as CSV">CSV</button>
+        <button id="specPng" class="small" title="Download the spectrum plot as a PNG">PNG</button>
+      </span>
+    </div>
+    <canvas id="waterfall" width="620" height="120"></canvas>
+  </div>
+  <div class="viewblock" data-view="occ" data-label="Occupancy">
+    <div class="viewtools">
       <label class="inline">Band <select id="occband"><option value="wifi" selected>Wi‑Fi</option><option value="ble">BLE</option><option value="z154">802.15.4</option></select></label>
       <label class="inline" title="A channel counts as busy in a capture when its average power is this far above the noise floor">Busy above floor <select id="occthr"><option value="6">+6 dB</option><option value="10" selected>+10 dB</option><option value="15">+15 dB</option></select></label>
       <label class="inline" title="How many recent captures the percentages cover">Over the last <select id="occwin"><option value="50">50</option><option value="200" selected>200</option><option value="1000">1000</option></select> captures</label>
@@ -170,44 +189,35 @@
     <canvas id="occupancy" title="Share of recent captures in which each channel was busy. Neighbouring Wi-Fi channels overlap, so 1, 6 and 11 are the fair comparison."></canvas>
     <div class="spechint" id="occreadout"></div>
   </div>
-  <div class="tabpanel" role="tabpanel" id="view-time" aria-labelledby="tab-time" hidden>
-    <div class="tabtools">
+  <div class="viewblock" data-view="time" data-label="Time domain">
+    <div class="viewtools">
       <label class="inline">Trace <select id="tdmode"><option value="env" selected>Envelope |I+jQ|</option><option value="iq">I and Q</option></select></label>
       <label class="inline">Show <select id="tdwin"><option value="1" selected>Whole burst</option><option value="0.25">First ¼</option><option value="0.0625">First 1⁄16</option></select></label>
     </div>
     <canvas id="timedomain" title="The capture's samples in time order. Packets show up as the envelope stepping up and back down."></canvas>
     <div class="spechint" id="tdreadout"></div>
   </div>
-  <div class="tabpanel" role="tabpanel" id="view-iq" aria-labelledby="tab-iq" hidden>
+  <div class="viewblock" data-view="iq" data-label="I/Q scatter">
     <canvas id="iq" width="300" height="300"></canvas>
     <div class="spechint">Raw samples, one dot each. The scatter stays uncorrected even with image reject on.</div>
   </div>
-</div>
-
-<div class="panel decpanel needs-source">
-  <div class="panelhead">
-    <h2>Packets</h2>
-    <span class="paneltools">
-      <select id="decDecoder" aria-label="Decoder"><option value="off" selected>Decoder off</option><option value="ble-adv">BLE advertising</option><option value="ieee802154">802.15.4 / Zigbee / Thread</option><option value="wifi-dsss">Wi‑Fi 802.11b / ESP‑NOW</option><option value="wifi-ofdm">Wi‑Fi 802.11a/g (airtime)</option></select>
-      <label class="inline" title="Steps across the decoder's channels every 3 s (live boards only; replay and the simulator are never retuned)"><input type="checkbox" id="decAuto" checked> Auto tune + hop</label>
-      <label class="inline" title="Drop a live board to the lowest sample rate the decoder can use — a longer listen window per burst, so more packets land in it. Untick to keep your chosen rate."><input type="checkbox" id="decOptRate" checked> Optimize rate</label>
-    </span>
-  </div>
-  <div id="decCounters" class="spechint"></div>
-  <div class="pkttools">
-    <input type="search" id="pktFilter" placeholder="Filter by address, type, channel or info" aria-label="Filter packets">
-    <span id="pktShown" class="hint"></span>
-    <button id="pktPause" class="small">Pause table</button>
-    <button id="pktClear" class="small">Clear</button>
-    <select id="pktFormat" aria-label="Export format"><option value="json" selected>JSON</option><option value="pcap">pcap (Wireshark)</option></select>
-    <button id="pktExport" class="small">Export</button>
-  </div>
-  <p id="pktEmpty" class="hint">No packets yet. Pick a decoder (or a <em>Decode…</em> preset above), then hold a phone near a live board, or use <em>Open recording…</em> with <code>fixtures/ble_adv_15db.sigmf</code> from the repo. Only CRC-valid packets are listed (truncated ones are marked); the counters keep the honest totals. Click a row to see its fields and bytes.</p>
-  <div class="pktwrap">
-    <table class="pkttable">
-      <thead><tr><th>t</th><th>ch</th><th>type</th><th>address</th><th title="Received signal strength of the packet — relative dBFS, or dBm when calibrated">RSSI</th><th title="In-packet signal-to-noise ratio, dB">SNR</th><th>info</th><th>len</th><th>CRC</th></tr></thead>
-      <tbody id="pktBody"></tbody>
-    </table>
+  <div class="viewblock pktview" data-view="pkt" data-label="Packets">
+    <div id="decCounters" class="spechint"></div>
+    <div class="pkttools">
+      <input type="search" id="pktFilter" placeholder="Filter by address, type, channel or info" aria-label="Filter packets">
+      <span id="pktShown" class="hint"></span>
+      <button id="pktPause" class="small">Pause table</button>
+      <button id="pktClear" class="small">Clear</button>
+      <select id="pktFormat" aria-label="Export format"><option value="json" selected>JSON</option><option value="pcap">pcap (Wireshark)</option></select>
+      <button id="pktExport" class="small">Export</button>
+    </div>
+    <p id="pktEmpty" class="hint">No packets yet. Pick a decoder (or a <em>Decode…</em> preset above), then hold a phone near a live board, or use <em>Open recording…</em> with <code>fixtures/ble_adv_15db.sigmf</code> from the repo. Only CRC-valid packets are listed (truncated ones are marked); the counters keep the honest totals. Click a row to see its fields and bytes.</p>
+    <div class="pktwrap">
+      <table class="pkttable">
+        <thead><tr><th>t</th><th>ch</th><th>type</th><th>address</th><th title="Received signal strength of the packet — relative dBFS, or dBm when calibrated">RSSI</th><th title="In-packet signal-to-noise ratio, dB">SNR</th><th>info</th><th>len</th><th>CRC</th></tr></thead>
+        <tbody id="pktBody"></tbody>
+      </table>
+    </div>
   </div>
 </div>
 
@@ -285,6 +295,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.1.0"></script>
+<script type="module" src="js/app.js?v=1.1.4"></script>
 </body>
 </html>
