@@ -486,3 +486,11 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 .gpiorow span { min-width: 5.5em; }
 .gpiorow button[aria-pressed="true"] { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
 
+
+/* calibration: room for "-100.0" plus the spinner, and one row for the three parts */
+.settabs .controls .calgroup { grid-column: span 2; min-width: 0; }
+.calgroup #levelUnit { max-width: 22em; }
+.calrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 8px; }
+.calrow label.inline { margin: 0; white-space: nowrap; }
+.calrow input[type=number] { width: 7.5em; }
+.settabs .controls { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }

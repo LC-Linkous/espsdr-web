@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.3.0">
+<link rel="stylesheet" href="css/style.css?v=1.3.1">
 </head>
 <body>
 <div class="wrap">
@@ -251,11 +251,14 @@
     <label for="bits">Sample depth</label>
     <select id="bits"><option value="8" selected>8-bit I/Q</option><option value="10">10-bit I/Q</option></select>
   </div>
-  <div>
+  <div class="calgroup">
     <label for="levelUnit" title="The radio reports uncalibrated dBFS. A one-point reference turns level readouts (peak, markers, RSSI) into approximate dBm. Relative numbers — SNR, marker Δ, occupancy threshold — never change.">Level units</label>
     <select id="levelUnit"><option value="dbfs" selected>dBFS (raw)</option><option value="dbm">dBm (calibrated)</option></select>
-    <label class="inline" style="margin-top:6px" title="Point a known signal at the radio, enter its level, and click — sets the offset so the current peak reads as that level.">cal to <input type="number" id="calKnown" value="-30" step="1" style="width:4em"> dBm <button id="calFromPeak" class="small">set from peak</button></label>
-    <label class="inline" style="margin-top:4px">offset <input type="number" id="calOffset" value="0" step="0.1" style="width:4.5em"> dB</label>
+    <div class="calrow">
+      <label class="inline" title="Point a known signal at the radio, enter its level, and click — sets the offset so the current peak reads as that level.">cal to <input type="number" id="calKnown" value="-30" step="1"> dBm</label>
+      <button id="calFromPeak" class="small" title="Set the offset so the current peak reads as the level entered">set from peak</button>
+      <label class="inline">offset <input type="number" id="calOffset" value="0" step="0.1"> dB</label>
+    </div>
   </div>
   </div>
   </div>
@@ -336,6 +339,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.3.0"></script>
+<script type="module" src="js/app.js?v=1.3.1"></script>
 </body>
 </html>
