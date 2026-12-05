@@ -27,7 +27,8 @@ import { SigmfPlayer } from './device/player.js';
 import { initRecorder } from './ui/recorder.js';
 import { initPackets } from './ui/packets.js';
 import { initDiag } from './ui/diag.js';
-import { $, makeLog } from './plot/dom.js';
+import { $ } from './plot/dom.js';
+import { initConsole } from './ui/console.js';
 import { SpectrumView } from './plot/spectrum.js';
 import { WaterfallView } from './plot/waterfall.js';
 import { IqView } from './plot/iq.js';
@@ -38,10 +39,12 @@ import { Cal } from './plot/cal.js';
 import { BANDS } from './plot/bands.js';
 import { createPanes } from './ui/panes.js';
 
-const log = makeLog($('#log'));
+// The console owns the log; sendCommand and describeSession are defined further
+// down (function declarations), and are only called once the page is running.
+const { log } = initConsole({ send: cmd => sendCommand(cmd), describe: () => describeSession() });
 
 // Shared, read live by the panels.
-const session = { radio: null, running: false, simulated: false, connected: false, replay: false };
+const session = { radio: null, running: false, simulated: false, connected: false, replay: false, paused: false };
 
 // ---- capture settings from the controls ----
 function settings() {
@@ -123,6 +126,8 @@ function setStatus(text, connected) {
   for (const id of ['#connect', '#sim', '#replayLoad']) $(id).hidden = connected;
   $('#disconnect').hidden = !connected;
   $('#emptyState').hidden = connected;
+  $('#capPause').disabled = $('#linkInterrupt').disabled = !connected;
+  $('#boardReset').disabled = !(connected && !session.simulated && !session.replay);
   document.body.classList.toggle('is-idle', !connected);
   updateTakeover();
   $('#status').textContent = text;
@@ -172,6 +177,8 @@ function scheduleDraw() {
 async function loop() {
   while (session.running) {
     const radio = session.radio;
+    // Paused: the connection stays up and the link stays quiet, so the console has it to itself.
+    if (session.paused) { await new Promise(r => setTimeout(r, 100)); continue; }
     try {
       const cap = await radio.capture(settings());
       if (!session.running) break;              // Disconnect landed while the capture was in flight
@@ -186,6 +193,7 @@ async function loop() {
       scheduleDraw();
       packets.push(cap);            // transfers cap.iq — must be last
     } catch (e) {
+      if (e.code === 'INTERRUPTED') continue;    // the Interrupt / Reset buttons report for themselves
       log('⚠ ' + e.message);
       if (radio.failed) { await stop(); setStatus('Disconnected: ' + e.message, false); break; }
       await new Promise(r => setTimeout(r, 300));
@@ -222,6 +230,7 @@ function startReplay(files) {
 
 async function stop(silent) {
   session.running = false;
+  setPaused(false, true);
   await new Promise(r => setTimeout(r, 60));
   if (session.radio) { try { await session.radio.disconnect(); } catch {} }
   session.radio = null;
@@ -383,25 +392,107 @@ $('#agc').addEventListener('change', () => { $('#gain').disabled = $('#agc').che
 $('#hold').addEventListener('change', () => { spectrum.resetHold(); $('#holdreset').disabled = $('#hold').value === 'live'; });
 $('#holdreset').addEventListener('click', () => spectrum.resetHold());
 
-// ---- console send box ----
+// ---- console: commands, pause, interrupt, reset ----
 // Commands queue behind the capture in flight (radio.send is exclusive with
 // capture), so the reply printed is this command's, not a capture header.
-async function sendFromLog() {
-  const cmd = $('#logcmd').value.trim();
+// Returns true when the command went out, which clears the box.
+async function sendCommand(cmd) {
   const radio = session.radio;
-  if (!cmd) return;
-  if (!radio) { log('(connect a board first)'); return; }
-  if (session.simulated) { log('(simulator: commands are not sent)'); return; }
+  if (!radio) { log('(connect a board first)'); return false; }
+  if (session.simulated) { log('(simulator: commands are not sent)'); return false; }
   log('→ ' + cmd);
   try {
     const { lines, reapplied } = await radio.send(cmd);
     for (const l of lines) log('← ' + l);
     if (reapplied) log('(the page re-applies its own controls on the next capture)');
-    $('#logcmd').value = '';
-  } catch (e) { log('⚠ ' + e.message); }
+    return true;
+  } catch (e) { log(e.code === 'INTERRUPTED' ? `(${cmd}: abandoned by Interrupt, no reply)` : '⚠ ' + e.message); return false; }
 }
-$('#logsend').addEventListener('click', sendFromLog);
-$('#logcmd').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); sendFromLog(); } });
+
+// Header of the downloaded console log: enough to read the file on its own.
+function describeSession() {
+  const radio = session.radio;
+  return [
+    `espsdr-web v${VERSION} console log`,
+    `saved: ${new Date().toISOString()}`,
+    `browser: ${navigator.userAgent}`,
+    `source: ${!session.connected ? 'not connected' : session.replay ? 'recording' : session.simulated ? 'simulator' : 'board'} (${$('#status').textContent})`,
+    ...(radio?.identity ? [`firmware: ${radio.identity}`] : []),
+    `captures: ${session.paused ? 'paused' : 'running'}`,
+    `settings: ${JSON.stringify(settings())}`,
+  ];
+}
+
+function setPaused(paused, quiet = false) {
+  if (session.paused === paused) return;
+  session.paused = paused;
+  $('#capPause').textContent = paused ? 'Resume captures' : 'Pause captures';
+  $('#capPause').setAttribute('aria-pressed', String(paused));
+  if (!quiet) log(paused ? '[link] captures paused: the connection stays open and the link is quiet' : '[link] captures resumed');
+}
+$('#capPause').addEventListener('click', () => setPaused(!session.paused));
+
+const liveBoard = () => session.connected && !session.simulated && !session.replay;
+async function linkLost(radio, e) {
+  if (!radio.failed) return false;
+  await stop(true); setStatus('Disconnected: ' + e.message, false);
+  return true;
+}
+
+// Interrupt: the soft way out of a stuck exchange. Leaves captures paused, the
+// way an interrupted program leaves you at a prompt.
+$('#linkInterrupt').addEventListener('click', async () => {
+  const radio = session.radio;
+  if (!radio) return;
+  const wasPaused = session.paused;
+  setPaused(true, true);
+  if (!liveBoard()) { log('[link] interrupt: captures paused (the simulator and recordings have no link to resync)'); return; }
+  log('[link] interrupt: abandoning the exchange in flight and resyncing…');
+  try {
+    await radio.interrupt();
+    log(`[link] resynced. Captures ${wasPaused ? 'stay' : 'are'} paused; send commands, then Resume captures.`);
+  } catch (e) {
+    log('⚠ [link] interrupt failed: ' + e.message);
+    if (!(await linkLost(radio, e))) log('[link] the firmware is not answering; try Reset board');
+  }
+});
+
+// Reset: the hard way. Reboots the chip, then starts over as after Connect.
+$('#boardReset').addEventListener('click', async () => {
+  const radio = session.radio;
+  if (!radio || !liveBoard()) return;
+  setPaused(true, true);
+  log('[link] reset: rebooting the board through the serial control lines…');
+  try {
+    const info = await radio.reset();
+    applyLimits(info);
+    log(`[link] board is back: ${info.identity}`);
+    setPaused(false, true); log('[link] captures resumed');
+  } catch (e) {
+    log('⚠ [link] reset failed: ' + e.message);
+    if (await linkLost(radio, e)) log('[link] the port went away with the reboot; click Connect board again');
+  }
+});
+
+// ---- settings tabs: Advanced / Recording options / Diagnostics ----
+for (const list of document.querySelectorAll('.stabs')) {
+  const stabs = [...list.querySelectorAll('.stab')];
+  const pick = tab => {
+    for (const t of stabs) {
+      const on = t === tab;
+      t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.dataset.panel).hidden = !on;
+    }
+  };
+  stabs.forEach((t, i) => {
+    t.addEventListener('click', () => pick(t));
+    t.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const next = stabs[(i + (e.key === 'ArrowRight' ? 1 : stabs.length - 1)) % stabs.length];
+      pick(next); next.focus();
+    });
+  });
+}
 
 // Browser capability hint
 if (!navigator.serial) $('#nowebserial').hidden = false;

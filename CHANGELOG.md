@@ -27,7 +27,18 @@ or protocol code changed.
   control".
 - **Packets**: a text filter, and click (or Enter) on a row to see every
   decoded field and the raw bytes. Resume redraws what arrived while paused.
-- Advanced, Recording options, Console and Diagnostics are folded by default.
+- **Console** is open by default and five lines taller. A Log selector shows
+  everything, commands + replies, or commands only; Download saves what is
+  shown as a `.txt` with a header (version, source, firmware, settings); Copy,
+  Clear and Hide sit beside it. ↑ / ↓ recall earlier commands, and the view
+  stops following new lines while you are scrolled up.
+- **Pause captures** keeps the connection and quiets the link so typed
+  commands are the only traffic. **Interrupt** abandons a stuck exchange,
+  drops unread bytes and resyncs, leaving captures paused. **Reset board**
+  reboots the chip through the serial control lines (RTS), then syncs and
+  negotiates again (`EspSdr.interrupt()` / `reset()`; not yet tried on
+  hardware).
+- Advanced, Recording options and Diagnostics share one tabbed panel.
 - An empty state replaces the blank plots before a source is running.
 - The previous layout is kept, unchanged, at `web/classic/` (served as
   `classic/`), linked from the footer.

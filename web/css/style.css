@@ -354,11 +354,6 @@ details.help p { margin: 8px 0 0; color: var(--muted); }
 .pktfields dt { color: var(--faint); }
 .pktfields dd { margin: 0; color: var(--text); word-break: break-all; }
 
-details.fold { margin-top: 12px; padding: 0 18px; }
-details.fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 14px 0; font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--text); }
-details.fold > summary span { font-family: var(--sans); font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--faint); }
-details.fold[open] { padding-bottom: 16px; }
-details.fold .termpanel, details.fold .controls { margin-top: 0; }
 
 /* the header grid backdrop bleeds 24px past .wrap; clip it so phones do not scroll sideways */
 html, body { overflow-x: clip; }
@@ -460,3 +455,19 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 .pktview .pkttools { margin-bottom: 8px; }
 .pktview #pktEmpty { margin: 0 0 8px; font-size: 14px; }
 .pane .pktwrap { max-height: none; height: calc(var(--pane-h) - 84px); }
+
+/* ---- settings tabs and the console panel ---- */
+.settabs { margin-top: 14px; padding-top: 6px; }
+.stabs { display: flex; flex-wrap: wrap; gap: 4px 6px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.stab { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; padding: 10px 12px; margin-bottom: -1px; }
+.stab:hover:not(:disabled) { transform: none; background: none; color: var(--text); }
+.stab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.settabs .controls { margin: 0; }
+
+.consolepanel { margin-top: 14px; }
+.consolepanel .paneltools { flex-wrap: wrap; align-items: center; gap: 6px 8px; justify-content: flex-end; }
+.consolepanel .paneltools select { padding: 4px 8px; font-family: var(--mono); font-size: 12px; }
+.consolepanel #capPause[aria-pressed="true"] { background: var(--yellow-dim); border-color: var(--yellow); color: var(--yellow); }
+.toolsep { width: 1px; height: 20px; background: var(--line-strong); margin: 0 6px; }
+.consolepanel .termpanel { margin-top: 0; box-shadow: none; }
+.consolepanel #log { height: 265px; }   /* 5 lines taller than the 160px it used to be */

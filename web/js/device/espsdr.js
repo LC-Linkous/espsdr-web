@@ -137,6 +137,7 @@ export class EspSdr {
     this.queue = []; this.queued = 0; this.wake = null; this.failed = null;
     this.pumping = null;
     this._busy = Promise.resolve();   // see _exclusive()
+    this._interrupted = false;        // see interrupt()
     this.family = null; this.maxSamples = 16380;
     this.rxRates = [80000000];
     this.bwLimits = null;          // [min, max, step, default] MHz from LIMITS?, or null
@@ -146,6 +147,7 @@ export class EspSdr {
     this.frequency = null; this.gainSetting = null;
     this.hasGpio = false; this.gpioPins = [];
     this.onLog = () => {};
+    this.resetPulseMs = 120; this.bootWaitMs = 1500;   // reset(): EN low time, then time for the firmware to boot
   }
 
   // ---- low-level serial plumbing ----
@@ -168,6 +170,7 @@ export class EspSdr {
     let idle = performance.now() + idleMs;
     const out = new Uint8Array(n); let off = 0;
     while (off < n) {
+      if (this._interrupted) throw Object.assign(new Error('Interrupted'), { code: 'INTERRUPTED' });
       if (this.queued) {
         const b = this.queue[0], k = Math.min(n - off, b.length);
         out.set(b.subarray(0, k), off); off += k; this.queued -= k;
@@ -273,6 +276,58 @@ export class EspSdr {
       } catch (e) { if (this.failed) throw e; }
     }
     throw new Error('Could not sync with the board. Unplug the XIAO and plug it back in, make sure ESP-SDR firmware is installed, and close any other SDR page or serial monitor.');
+  }
+
+  // ---- interrupt / reset: the console's two ways out of a stuck link ----
+
+  // Everything waiting on the port gives up: the exchange in flight and any
+  // queued behind it reject with code INTERRUPTED the next time they read.
+  _abortPending() {
+    this._interrupted = true;
+    if (this.wake) this.wake();
+  }
+
+  /**
+   * Soft: abandon whatever the page was waiting for, drop the unread bytes
+   * and resync with the firmware. The board keeps running and the port stays
+   * open. The page's cached tuning is forgotten, so its controls are
+   * re-applied on the next capture.
+   */
+  interrupt() {
+    if (!this.port && !this.writer) return Promise.reject(new Error('Connect the board first.'));
+    this._abortPending();
+    return this._exclusive(async () => {
+      this._interrupted = false;
+      this.queue = []; this.queued = 0;
+      await this._sync();
+      this.frequency = null; this.gainSetting = null;
+      if (this.bwSetting != null) this.bwSetting = 'unknown';
+    });
+  }
+
+  /**
+   * Hard: reboot the chip by pulsing its reset line through the serial
+   * control signals (RTS drives EN on ESP32 boards, the same pulse flashing
+   * tools end with), then sync and negotiate again as after a fresh connect.
+   * On boards whose USB port is the chip itself the port can disappear with
+   * the reboot; the pump then reports the disconnect and this rejects.
+   */
+  reset() {
+    if (!this.port) return Promise.reject(new Error('Connect the board first.'));
+    if (typeof this.port.setSignals !== 'function') return Promise.reject(new Error('This browser cannot drive the serial control lines.'));
+    this._abortPending();
+    return this._exclusive(async () => {
+      this._interrupted = false;
+      await this.port.setSignals({ dataTerminalReady: false, requestToSend: true });
+      await new Promise(r => setTimeout(r, this.resetPulseMs));
+      await this.port.setSignals({ dataTerminalReady: false, requestToSend: false });
+      await new Promise(r => setTimeout(r, this.bootWaitMs));
+      if (this.failed) throw this.failed;
+      this.queue = []; this.queued = 0;
+      this.frequency = null; this.gainSetting = null; this.bwSetting = null;
+      await this._sync();
+      return this._negotiate();
+    });
   }
 
   // ---- connect / negotiate ----
