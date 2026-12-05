@@ -1,5 +1,27 @@
 # Changelog
 
+## [Unreleased] — task-first layout
+
+The page is reorganised around what the visitor wants to do; no decoder, DSP
+or protocol code changed.
+
+- One **Source** bar: Connect board, Try simulator and Open recording… sit
+  together, with Record / Stop / Download beside the status.
+- **Presets** (Scan 2.4 GHz, Decode BLE / Zigbee-Thread / Wi-Fi-ESP-NOW) set
+  the decoder, band overlay and occupancy band in one click.
+- **Tune** and **Display** panels sit beside the spectrum; the readouts sit
+  under it. Tune gains ±5 MHz steps and a channel picker.
+- When a decoder's auto tune + hop or optimize rate is driving a live board,
+  the Tune panel says so, locks frequency / span, and offers "Take manual
+  control".
+- Channel occupancy, time domain and I/Q scatter share one **tabbed** panel.
+- **Packets**: a text filter, and click (or Enter) on a row to see every
+  decoded field and the raw bytes. Resume redraws what arrived while paused.
+- Advanced, Recording options, Console and Diagnostics are folded by default.
+- An empty state replaces the blank plots before a source is running.
+- The previous layout is kept, unchanged, at `web/classic/` (served as
+  `classic/`), linked from the footer.
+
 ## [1.0.0] — 2026-12-04
 
 First tagged release. A browser SDR for ESP32 boards running ESP-SDR burst

@@ -110,7 +110,7 @@ button.primary:hover:not(:disabled) { filter: brightness(1.12); border-color: va
 button.small { padding: 6px 12px; font-size: 14px; }
 input[type=range] { accent-color: var(--accent); }
 input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; }
-input[type=text], input[type=number], input:not([type]), select {
+input[type=text], input[type=number], input[type=search], input:not([type]), select {
   font: inherit; padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
   background: var(--bg-2); color: var(--text);
 }
@@ -301,3 +301,87 @@ body.presenter #iq { aspect-ratio: auto; height: calc(56vh + 6px); max-height: n
 .pkttable td:nth-child(5) { white-space: normal; }
 .pkttable tr.pkt-bad td { color: var(--yellow); }
 .diagpanel { margin-top: 16px; }
+
+/* ---- Part 3: task-first layout (v1.1) ---------------------------------------
+   Source bar, presets, spectrum beside Tune/Display, tabbed secondary views,
+   packet filter + expandable rows, folded specialist panels. The previous
+   layout is kept untouched under web/classic/. */
+
+.sourcebar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0; margin-bottom: 0; border-bottom: 1px solid var(--line); }
+.barlabel { font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.sourcebar #status { margin-left: 0; flex: 1 1 160px; min-width: 0; max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; order: 0; }
+.recgroup { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.recline { margin: 6px 0 14px; min-height: 1.4em; }
+
+.presets { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 4px 0 0; }
+.presetlead { color: var(--muted); }
+.preset { border-radius: 999px; font-weight: 400; }
+.preset[aria-pressed="true"] { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.presethint { margin: 0; color: var(--faint); font-size: 13px; }
+
+.workgrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 16px; margin-top: 16px; align-items: start; }
+@media (max-width: 860px) { .workgrid { grid-template-columns: 1fr; } }
+.sidecol { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.workgrid #spectrum { height: 240px; }
+.workgrid #waterfall { height: 150px; }
+.workgrid .stats { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin-top: 12px; }
+.workgrid .stats > div { background: var(--bg-2); padding: 8px 10px; }
+.workgrid .stats .n { font-size: 17px; }
+
+.plotwrap { position: relative; }
+.emptystate { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; text-align: center; background: rgba(14, 18, 24, .96); border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); }
+.emptystate p { margin: 0; color: var(--muted); max-width: 26em; }
+.emptystate .emptytitle { color: var(--text); font-size: 20px; font-weight: 700; }
+.emptyactions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 4px; }
+
+/* Before a source is running the working panels are visibly secondary; the
+   controls still accept input so settings can be prepared first. */
+body.is-idle .needs-source { opacity: .55; }
+
+.controls.stack { grid-template-columns: 1fr; margin: 0; }
+.controls.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.controls.pair > div:last-child { grid-column: 1 / -1; }
+.stepper { display: flex; gap: 6px; }
+.stepper input { flex: 1; min-width: 0; }
+.stepper button { font-family: var(--mono); padding: 6px 10px; }
+.tunenote { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; background: var(--accent-dim); border: 1px solid var(--accent); border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 12px; font-size: 14px; }
+.controls select:disabled, .controls input:disabled { opacity: .55; }
+
+details.help { margin-top: 10px; font-size: 14px; }
+details.help summary { font-weight: 400; font-size: 13px; }
+details.help p { margin: 8px 0 0; color: var(--muted); }
+
+.viewpanel { margin-top: 16px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px 6px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.tab { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font-family: var(--mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; padding: 10px 12px; margin-bottom: -1px; }
+.tab:hover:not(:disabled) { transform: none; background: none; color: var(--text); }
+.tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.tabtools { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 10px; }
+.tabtools select { padding: 3px 8px; font-family: var(--mono); font-size: 12px; }
+.viewpanel #occupancy, .viewpanel #timedomain { height: 190px; }
+.viewpanel #iq { width: min(100%, 340px); margin: 0 auto; }
+
+.decpanel .paneltools { flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.pkttools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.pkttools #pktFilter { flex: 1 1 220px; min-width: 0; font-family: var(--mono); font-size: 13px; }
+.pkttools #pktShown { margin: 0; font-family: var(--mono); font-size: 12px; color: var(--faint); }
+.pkttools select { padding: 5px 8px; font-size: 13px; }
+.pkttable tbody tr.pkt { cursor: pointer; }
+.pkttable tbody tr.pkt:hover td, .pkttable tbody tr.pkt:focus-visible td { background: var(--card-hover); }
+.pkttable tbody tr.pkt.open td { background: var(--bg-2); }
+.pkttable tr.pkt td:first-child::before { content: "▸ "; color: var(--faint); font-weight: 400; }
+.pkttable tr.pkt.open td:first-child::before { content: "▾ "; }
+.pkttable tr.pkt-detail td { white-space: normal; background: var(--bg-2); padding: 10px 14px 12px 28px; font-weight: 400; }
+.pktfields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 14px; margin: 0; }
+.pktfields dt { color: var(--faint); }
+.pktfields dd { margin: 0; color: var(--text); word-break: break-all; }
+
+details.fold { margin-top: 12px; padding: 0 18px; }
+details.fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 14px 0; font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--text); }
+details.fold > summary span { font-family: var(--sans); font-size: 14px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--faint); }
+details.fold[open] { padding-bottom: 16px; }
+details.fold .termpanel, details.fold .controls { margin-top: 0; }
+
+/* the header grid backdrop bleeds 24px past .wrap; clip it so phones do not scroll sideways */
+html, body { overflow-x: clip; }
+@media (max-width: 600px) { .sourcebar { position: static; } }

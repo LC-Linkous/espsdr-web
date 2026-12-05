@@ -1,0 +1,235 @@
+'use strict';
+
+/*
+ * ieee80211g.js — 802.11a/g OFDM L-SIG decoder. It does NOT demodulate the
+ * payload (that is OFDM data at up to 54 Mbit/s, encrypted in practice);
+ * it decodes the one thing every OFDM frame sends in the clear at the front:
+ * the SIGNAL field (L-SIG). From L-SIG we get the PHY rate and the frame
+ * length, and from those the airtime the frame occupies — which is what a
+ * spectrum tool actually wants to show ("who is using the air, and at what
+ * rate"). Receive-only.
+ *
+ * Why L-SIG is enough, and reliable. The SIGNAL field is a single 4 µs OFDM
+ * symbol right after the 16 µs preamble, always BPSK, always rate-1/2
+ * convolutionally coded — the most robust thing 802.11 transmits, so it
+ * decodes far below where the payload would. It is also only ~20 µs in, so it
+ * fits any burst window with room to spare (unlike the DSSS frames, which the
+ * window truncates).
+ *
+ * Chain per Wi-Fi channel (1/6/11) inside the span, at a 20 MS/s baseband
+ * (one OFDM symbol = 64-point FFT + 16-sample cyclic prefix = 80 samples):
+ *   L-STF autocorrelation (lag 16) → packet detect + coarse CFO →
+ *   L-LTF cross-correlation → fine timing + fine CFO + per-subcarrier channel
+ *   estimate → 64-FFT the SIGNAL symbol, equalize, pilot phase-correct →
+ *   48 BPSK soft bits → deinterleave → Viterbi (K=7, 133/171, rate 1/2) →
+ *   parse RATE/LENGTH and check the L-SIG parity.
+ *
+ * A frame is only reported when the detector plateau, the BPSK confidence,
+ * the L-SIG parity and a valid rate all agree, so a noise-only burst yields
+ * nothing (see the thresholds below — real packets score ≈1 on both metrics,
+ * noise ≤0.2).
+ */
+
+import { channelize } from './dsp.js';
+import { WIFI_CHANNELS } from './ieee80211.js';
+
+export const OFDM_RATE = 20e6;          // baseband the decoder channelizes to
+const NFFT = 64, CP = 16;
+const DET_MIN = 0.5, CONF_MIN = 0.85;   // detection / BPSK-confidence gates
+
+// ---- complex helpers ([re, im]) ----
+const cmul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+function fft(x) {
+  const N = x.length;
+  if (N <= 1) return x;
+  const ev = fft(x.filter((_, i) => i % 2 === 0)), od = fft(x.filter((_, i) => i % 2 === 1));
+  const out = new Array(N);
+  for (let k = 0; k < N / 2; k++) {
+    const th = -2 * Math.PI * k / N, w = [Math.cos(th), Math.sin(th)], t = cmul(w, od[k]);
+    out[k] = [ev[k][0] + t[0], ev[k][1] + t[1]];
+    out[k + N / 2] = [ev[k][0] - t[0], ev[k][1] - t[1]];
+  }
+  return out;
+}
+const ifft = x => { const N = x.length; return fft(x.map(([r, i]) => [r, -i])).map(([r, i]) => [r / N, -i / N]); };
+const mag2 = c => c[0] * c[0] + c[1] * c[1];
+
+// ---- subcarriers ----
+const sc2bin = m => (m + NFFT) % NFFT;
+const PILOTS = [-21, -7, 7, 21], PILOT_VAL = { '-21': 1, '-7': 1, '7': 1, '21': -1 };
+const DATA_SC = []; for (let m = -26; m <= 26; m++) if (m !== 0 && !PILOTS.includes(m)) DATA_SC.push(m);
+const LTF = [1,1,-1,-1,1,1,-1,1,-1,1,1,1,1,1,1,-1,-1,1,1,-1,1,-1,1,1,1,1,0,
+             1,-1,-1,1,1,-1,1,-1,1,-1,-1,-1,-1,-1,1,1,-1,-1,1,-1,1,-1,1,1,1,1];
+const ltfAt = m => LTF[m + 26];
+
+// ---- conv code K=7, g0=0o133, g1=0o171 ----
+const G0 = 0o133, G1 = 0o171;
+const par = v => { v ^= v >> 4; v ^= v >> 2; v ^= v >> 1; return v & 1; };
+function viterbi(soft, n) {         // soft: 2n reals in ±1 scale (+ ⇒ coded bit 1)
+  const NST = 64, INF = 1e9;
+  let pm = new Float64Array(NST).fill(INF); pm[0] = 0;
+  const bp = Array.from({ length: n }, () => new Uint8Array(NST));
+  for (let t = 0; t < n; t++) {
+    const npm = new Float64Array(NST).fill(INF), r0 = soft[2 * t], r1 = soft[2 * t + 1];
+    for (let st = 0; st < NST; st++) {
+      if (pm[st] === INF) continue;
+      for (let b = 0; b < 2; b++) {
+        const full = ((st << 1) | b) & 0x7f, ns = full & 0x3f;
+        const m = pm[st] - (r0 * (2 * par(full & G0) - 1) + r1 * (2 * par(full & G1) - 1));
+        if (m < npm[ns]) { npm[ns] = m; bp[t][ns] = st; }
+      }
+    }
+    pm = npm;
+  }
+  let st = 0; const dec = new Uint8Array(n);
+  for (let t = n - 1; t >= 0; t--) { const ps = bp[t][st]; dec[t] = st & 1; st = ps; }
+  return dec;
+}
+
+// Interleaver (N_CBPS=48, N_BPSC=1): only the first permutation applies.
+const PERM = (() => { const p = new Array(48); for (let k = 0; k < 48; k++) p[k] = 3 * (k % 16) + Math.floor(k / 16); return p; })();
+
+const RATE_BITS = { '1101': 6, '1111': 9, '0101': 12, '0111': 18, '1001': 24, '1011': 36, '0001': 48, '0011': 54 };
+const N_DBPS = { 6: 24, 9: 36, 12: 48, 18: 72, 24: 96, 36: 144, 48: 192, 54: 216 };
+
+function parseSignal(s) {
+  const rate = RATE_BITS[`${s[0]}${s[1]}${s[2]}${s[3]}`] || null;
+  let length = 0; for (let i = 0; i < 12; i++) length |= s[5 + i] << i;
+  let p = 0; for (let i = 0; i < 17; i++) p ^= s[i];
+  return { rate, length, parityOk: p === s[17] };
+}
+
+/** OFDM airtime (µs): 16 µs preamble + 4 µs L-SIG + data symbols. */
+export function airtimeUs(rate, length) {
+  const ndbps = N_DBPS[rate];
+  if (!ndbps) return null;
+  const nSym = Math.ceil((16 + 8 * length + 6) / ndbps);     // 16 service + tail 6
+  return 20 + nSym * 4;
+}
+
+// ---- L-STF detector: plateau rising edge + coarse CFO ----
+function detect(I, Q) {
+  const L = 16, W = 48, n1 = Math.max(0, I.length - L - W);
+  const M = new Float64Array(n1), R = new Float64Array(n1); let peakR = 0;
+  for (let n = 0; n < n1; n++) {
+    let cr = 0, ci = 0, pw = 0;
+    for (let k = 0; k < W; k++) {
+      const ar = I[n + k], ai = Q[n + k], br = I[n + k + L], bi = Q[n + k + L];
+      cr += ar * br + ai * bi; ci += ar * bi - ai * br; pw += br * br + bi * bi;
+    }
+    R[n] = pw; if (pw > peakR) peakR = pw;
+    M[n] = (cr * cr + ci * ci) / (pw * pw + 1e-12);
+  }
+  const gate = 0.1 * peakR; let maxM = 0;
+  for (let n = 0; n < n1; n++) { if (R[n] < gate) M[n] = 0; else if (M[n] > maxM) maxM = M[n]; }
+  const thr = 0.6 * maxM; let start = -1;
+  for (let n = 0; n + 2 < n1; n++) if (M[n] > thr && M[n + 1] > thr && M[n + 2] > thr) { start = n; break; }
+  return { start, metric: maxM };
+}
+
+function derot(I, Q, cfo, from) {       // returns pair array from `from`
+  const out = new Array(I.length - from);
+  for (let n = from; n < I.length; n++) {
+    const th = -cfo * (n - from), c = Math.cos(th), s = Math.sin(th);
+    out[n - from] = [I[n] * c - Q[n] * s, I[n] * s + Q[n] * c];
+  }
+  return out;
+}
+
+const ltfTimeCache = (() => {
+  const f = new Array(NFFT).fill(0).map(() => [0, 0]);
+  for (let m = -26; m <= 26; m++) f[sc2bin(m)] = [ltfAt(m), 0];
+  const t = ifft(f), out = [];
+  for (let i = 0; i < 32; i++) out.push(t[NFFT - 32 + i]);
+  for (let r = 0; r < 2; r++) for (let i = 0; i < NFFT; i++) out.push(t[i]);
+  return out;
+})();
+
+// Decode the L-SIG of the strongest OFDM preamble in one channelized burst.
+function decodeLSig(I, Q) {
+  const det = detect(I, Q);
+  const p0 = det.start;
+  if (p0 < 0 || p0 + 420 > I.length) return null;
+  // coarse CFO from the STF autocorrelation
+  let cr = 0, ci = 0;
+  for (let k = 0; k < 128; k++) { const ar = I[p0 + k], ai = Q[p0 + k], br = I[p0 + k + 16], bi = Q[p0 + k + 16]; cr += ar * br + ai * bi; ci += ar * bi - ai * br; }
+  let x = derot(I, Q, Math.atan2(ci, cr) / 16, p0);
+  // fine timing: cross-correlate the known L-LTF near +160
+  let bestC = -1, ltfStart = 160;
+  for (let off = 152; off <= 168; off++) {
+    let r2 = 0, i2 = 0, pw = 0;
+    for (let k = 32; k < 160; k++) { const a = x[off + k]; if (!a) { pw = 0; break; } const b = ltfTimeCache[k]; r2 += a[0] * b[0] + a[1] * b[1]; i2 += a[1] * b[0] - a[0] * b[1]; pw += mag2(a); }
+    const m = (r2 * r2 + i2 * i2) / (pw + 1e-12);
+    if (m > bestC) { bestC = m; ltfStart = off; }
+  }
+  const s1 = ltfStart + 32;
+  if (s1 + 128 + CP + NFFT + 160 > x.length) return null;
+  // fine CFO from the two LTF symbols
+  let fr = 0, fi = 0;
+  for (let k = 0; k < 64; k++) { const a = x[s1 + k], b = x[s1 + 64 + k]; fr += a[0] * b[0] + a[1] * b[1]; fi += a[0] * b[1] - a[1] * b[0]; }
+  const fine = Math.atan2(fi, fr) / 64;
+  for (let n = 0; n < x.length; n++) { const th = -fine * n, c = Math.cos(th), s = Math.sin(th); const v = x[n]; x[n] = [v[0] * c - v[1] * s, v[0] * s + v[1] * c]; }
+  // channel estimate (average of the two LTF symbols)
+  const y1 = fft(x.slice(s1, s1 + 64)), y2 = fft(x.slice(s1 + 64, s1 + 128));
+  const H = new Array(NFFT);
+  for (let m = -26; m <= 26; m++) { const bin = sc2bin(m); const a = [(y1[bin][0] + y2[bin][0]) / 2, (y1[bin][1] + y2[bin][1]) / 2]; H[bin] = ltfAt(m) ? [a[0] * ltfAt(m), a[1] * ltfAt(m)] : [1, 0]; }
+  // SIGNAL symbol (after GI2 + two LTF), strip its CP
+  const sigStart = ltfStart + 160 + CP;
+  const Y = fft(x.slice(sigStart, sigStart + 64));
+  const eq = new Array(NFFT);
+  for (let m = -26; m <= 26; m++) { const bin = sc2bin(m), h = H[bin], hm = mag2(h) || 1e-12; eq[bin] = [(Y[bin][0] * h[0] + Y[bin][1] * h[1]) / hm, (Y[bin][1] * h[0] - Y[bin][0] * h[1]) / hm]; }
+  let pr = 0, pi = 0; for (const m of PILOTS) { const e = eq[sc2bin(m)], pv = PILOT_VAL[String(m)]; pr += e[0] * pv; pi += e[1] * pv; }
+  const w = [Math.cos(-Math.atan2(pi, pr)), Math.sin(-Math.atan2(pi, pr))];
+  const soft = new Array(48); let conf = 0;
+  for (let i = 0; i < 48; i++) { const e = cmul(w, eq[sc2bin(DATA_SC[i])]); soft[i] = e[0]; const mg = Math.hypot(e[0], e[1]) || 1e-12; conf += Math.abs(e[0]) / mg; }
+  conf /= 48;
+  const coded = new Array(48); for (let k = 0; k < 48; k++) coded[k] = soft[PERM[k]];
+  const sig = parseSignal(viterbi(coded, 24));
+  return { ...sig, detStart: p0, detMetric: det.metric, bpskConf: conf };
+}
+
+// Noise-floor power (15th-percentile window), as in the other decoders.
+function noiseFloorPow(I, Q) {
+  const B = 256, pows = [];
+  for (let b = 0; b + B <= I.length; b += B) { let p = 0; for (let k = b; k < b + B; k++) p += I[k] * I[k] + Q[k] * Q[k]; pows.push(p / B); }
+  if (!pows.length) return 1e-12;
+  pows.sort((a, b) => a - b);
+  return Math.max(pows[Math.floor(pows.length * 0.15)], 1e-12);
+}
+
+/**
+ * @param {{iq:Float32Array, rateHz:number, centerHz:number, t:number}} frame
+ * @param {import('./pipeline.js').DecodeContext} [ctx]
+ */
+export function decodeWifiOfdm(frame, ctx, _opts = {}) {
+  const { iq, rateHz, centerHz, t } = frame;
+  const packets = []; let detections = 0, crcFails = 0;
+  if (rateHz % OFDM_RATE !== 0) return { packets, detections, crcFails };  // need a clean 20 MS/s baseband
+  const cutoff = 9e6;
+
+  for (const { ch, mhz } of WIFI_CHANNELS) {
+    const off = mhz * 1e6 - centerHz;
+    if (Math.abs(off) > rateHz / 2 - 8.5e6) continue;         // 20 MHz channel not inside the span
+    const { i, q } = ctx ? ctx.channel(off, OFDM_RATE, cutoff) : (() => { const c = channelize(iq, rateHz, off, OFDM_RATE, cutoff); return { i: c.i, q: c.q }; })();
+    const r = decodeLSig(i, q);
+    if (!r || r.detMetric < DET_MIN) continue;                // nothing that looks like OFDM here
+    detections++;
+    const valid = r.parityOk && r.rate != null && r.length > 0 && r.length < 4096 && r.bpskConf > CONF_MIN;
+    if (!valid) { if (r.rate != null && !r.parityOk) crcFails++; continue; }
+    const air = airtimeUs(r.rate, r.length);
+    const noise = noiseFloorPow(i, q);
+    const s0 = r.detStart, nSamp = Math.min(i.length - s0, 400);   // preamble+L-SIG ≈ 20 µs
+    let p = 0; for (let k = s0; k < s0 + nSamp && k < i.length; k++) p += i[k] * i[k] + q[k] * q[k];
+    const sig = nSamp > 0 ? p / nSamp : 0;
+    packets.push({
+      channel: ch, mhz, type: `OFDM ${r.rate}M`, addr: '—',
+      len: r.length, crcOk: true, truncated: false,
+      rateMbps: r.rate, airtimeUs: air, upper: null, raw: null,
+      fields: { proto: '802.11a/g', summary: `${r.rate} Mbit/s · ${r.length} B · ${air} µs air` },
+      rssiDbfs: +(10 * Math.log10(Math.max(sig, 1e-12))).toFixed(1),
+      snrDb: +(10 * Math.log10(Math.max(sig - noise, 1e-12) / noise)).toFixed(1),
+      t,
+    });
+  }
+  return { packets, detections, crcFails };
+}

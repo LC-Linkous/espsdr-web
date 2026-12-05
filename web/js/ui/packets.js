@@ -2,8 +2,8 @@
 
 /*
  * packets.js — the Decoder panel: decoder choice, the auto tune/hop control,
- * the live counters, the packet table, and export (JSON by default, pcap as
- * a choice). Decoding itself runs in the Web Worker (js/decode/worker.js);
+ * the live counters, the packet table (text filter, click a row for its
+ * fields and bytes), and export (JSON by default, pcap as a choice). Decoding itself runs in the Web Worker (js/decode/worker.js);
  * this module owns the worker and never blocks the capture loop: if a frame
  * arrives while the worker is busy, only the newest waiting frame is kept.
  */
@@ -55,13 +55,14 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   const ui = {
     decoder: $('#decDecoder'), auto: $('#decAuto'), optRate: $('#decOptRate'), counters: $('#decCounters'),
     body: $('#pktBody'), empty: $('#pktEmpty'),
+    filter: $('#pktFilter'), shown: $('#pktShown'),
     clear: $('#pktClear'), format: $('#pktFormat'), export: $('#pktExport'), pause: $('#pktPause'),
   };
   const state = {
     decoder: 'off', packets: [], shown: 0, paused: false,
     bursts: 0, detections: 0, valid: 0, crcFails: 0, truncated: 0,
     busy: false, pending: null, seq: 0, t0: null,
-    hopI: 0, lastHop: 0, airByRate: new Map(),
+    hopI: 0, lastHop: 0, airByRate: new Map(), filter: '', open: 0,
   };
 
   const worker = new Worker(new URL('../decode/worker.js', import.meta.url), { type: 'module' });
@@ -72,6 +73,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     if (m.error) log('⚠ decoder: ' + m.error);
     state.detections += m.detections; state.crcFails += m.crcFails;
     for (const p of m.packets) addPacket(p);
+    if (state.filter && m.packets.length && !state.paused) shownNote();
     counters();
     onResult({ seq: m.seq, interesting: !!m.interesting });   // for record-on-decode
     if (state.pending) { const f = state.pending; state.pending = null; submit(f); }
@@ -98,6 +100,76 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     submit(frame);
   }
 
+  // ---- table rows ----
+  function cellsFor(p) {
+    const f = p.fields || {};
+    const info = p.truncated ? '(truncated by the end of the burst)'
+      : f.summary != null ? f.summary                                     // 802.15.4: MAC/NWK/6LoWPAN summary
+      : [f.name && `“${f.name}”`, f.company, f.txPower != null && `${f.txPower} dBm`].filter(Boolean).join(' · ');
+    return [
+      (p.t - state.t0).toFixed(1) + ' s', String(p.channel ?? ''), p.type || '',
+      p.addr || '—',
+      p.rssiDbfs != null ? fmtLevel(p.rssiDbfs) : '—',
+      p.snrDb != null ? p.snrDb.toFixed(0) : '—',
+      info, p.len ?? '', p.crcOk ? '✓' : '✗',
+    ];
+  }
+  const matches = cells => !state.filter || cells.join(' ').toLowerCase().includes(state.filter);
+
+  // Everything the decoder knew about one packet, as label/value pairs:
+  // scalars first, then the parsed fields, then the raw bytes.
+  const show = v => v == null ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  function detailFor(p) {
+    const dl = document.createElement('dl'); dl.className = 'pktfields';
+    const add = (k, v) => {
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = k; dd.textContent = show(v); dl.append(dt, dd);
+    };
+    for (const [k, v] of Object.entries(p)) if (k !== 'fields' && k !== 'raw' && (v == null || typeof v !== 'object')) add(k, v);
+    for (const [k, v] of Object.entries(p.fields || {})) add(k, v);
+    for (const [k, v] of Object.entries(p)) if (k !== 'fields' && v != null && typeof v === 'object') add(k, v);
+    add('bytes', p.raw ? p.raw.replace(/(..)(?=.)/g, '$1 ') : 'none (truncated or CRC failed)');
+    return dl;
+  }
+
+  function toggleRow(tr, p) {
+    const next = tr.nextElementSibling;
+    if (next && next.classList.contains('pkt-detail')) { next.remove(); state.open--; tr.classList.remove('open'); tr.setAttribute('aria-expanded', 'false'); return; }
+    const d = document.createElement('tr'); d.className = 'pkt-detail';
+    const td = document.createElement('td'); td.colSpan = tr.children.length; td.appendChild(detailFor(p));
+    d.appendChild(td); tr.after(d);
+    state.open++; tr.classList.add('open'); tr.setAttribute('aria-expanded', 'true');
+  }
+
+  function makeRow(p, cells) {
+    const tr = document.createElement('tr');
+    for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }
+    tr.className = p.crcOk ? 'pkt' : 'pkt pkt-bad';
+    tr.tabIndex = 0; tr.setAttribute('aria-expanded', 'false');
+    tr.addEventListener('click', () => toggleRow(tr, p));
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleRow(tr, p); } });
+    return tr;
+  }
+
+  function shownNote() {
+    if (!state.filter) { ui.shown.textContent = ''; return; }
+    const n = state.packets.reduce((k, p) => k + (matches(cellsFor(p)) ? 1 : 0), 0);
+    ui.shown.textContent = `${n} of ${state.packets.length} match`;
+  }
+
+  /** Redraw the table from the kept packets (after a filter change or Resume). */
+  function rebuild() {
+    const rows = [];
+    for (let i = state.packets.length - 1; i >= 0 && rows.length < MAX_ROWS; i--) {
+      const p = state.packets[i], cells = cellsFor(p);
+      if (matches(cells)) rows.push(makeRow(p, cells));
+    }
+    state.open = 0;
+    ui.body.replaceChildren(...rows);
+    ui.empty.hidden = state.packets.length > 0;
+    shownNote();
+  }
+
   function addPacket(p) {
     if (p.truncated) state.truncated++; else state.valid++;
     if (p.airtimeUs && p.rateMbps) state.airByRate.set(p.rateMbps, (state.airByRate.get(p.rateMbps) || 0) + p.airtimeUs);
@@ -106,22 +178,13 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     if (state.packets.length > MAX_KEPT) state.packets.shift();
     if (state.paused) return;
     ui.empty.hidden = true;
-    const tr = document.createElement('tr');
-    const f = p.fields || {};
-    const info = p.truncated ? '(truncated by the end of the burst)'
-      : f.summary != null ? f.summary                                     // 802.15.4: MAC/NWK/6LoWPAN summary
-      : [f.name && `“${f.name}”`, f.company, f.txPower != null && `${f.txPower} dBm`].filter(Boolean).join(' · ');
-    const cells = [
-      (p.t - state.t0).toFixed(1) + ' s', String(p.channel ?? ''), p.type || '',
-      p.addr || '—',
-      p.rssiDbfs != null ? fmtLevel(p.rssiDbfs) : '—',
-      p.snrDb != null ? p.snrDb.toFixed(0) : '—',
-      info, p.len ?? '', p.crcOk ? '✓' : '✗',
-    ];
-    for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }
-    tr.className = p.crcOk ? '' : 'pkt-bad';
-    ui.body.prepend(tr);
-    while (ui.body.children.length > MAX_ROWS) ui.body.lastChild.remove();
+    const cells = cellsFor(p);
+    if (!matches(cells)) return;
+    ui.body.prepend(makeRow(p, cells));
+    while (ui.body.children.length > MAX_ROWS + state.open) {
+      if (ui.body.lastChild.classList.contains('pkt-detail')) state.open--;
+      ui.body.lastChild.remove();
+    }
   }
 
   function counters() {
@@ -188,12 +251,15 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   ui.pause.addEventListener('click', () => {
     state.paused = !state.paused;
     ui.pause.textContent = state.paused ? 'Resume table' : 'Pause table';
+    if (!state.paused) rebuild();     // show what arrived while the table was frozen
   });
   ui.clear.addEventListener('click', () => {
     state.packets = []; state.bursts = 0; state.detections = 0; state.valid = 0;
     state.crcFails = 0; state.truncated = 0; state.t0 = null; state.airByRate.clear();
-    ui.body.replaceChildren(); ui.empty.hidden = false; counters();
+    state.open = 0; ui.body.replaceChildren(); ui.empty.hidden = false; shownNote(); counters();
   });
+
+  ui.filter.addEventListener('input', () => { state.filter = ui.filter.value.trim().toLowerCase(); rebuild(); });
 
   let lastUrl = null;
   ui.export.addEventListener('click', () => {

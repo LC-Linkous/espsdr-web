@@ -34,7 +34,7 @@ export function initRecorder({ log, session, onReplayFiles, decoderActive = () =
       st.className = 'recstatus on';
     } else if (r.recording) { st.textContent = `recording · ${r.count} bursts · ${fmtBytes(r.bytes)} · ${r.rate / 1e6} MS/s`; st.className = 'recstatus on'; }
     else if (r.count) { st.textContent = `${r.count} bursts · ${fmtBytes(r.bytes)} ready to download (.sigmf)`; st.className = 'recstatus'; }
-    else { st.textContent = session.replay ? 'Replaying — recording is off.' : 'Connect or start the simulator, then record.'; st.className = 'recstatus'; }
+    else { st.textContent = session.replay ? 'Replaying — recording is off.' : session.connected ? 'Ready to record.' : 'Connect or start the simulator, then record.'; st.className = 'recstatus'; }
   };
 
   $('#recStart').addEventListener('click', () => {

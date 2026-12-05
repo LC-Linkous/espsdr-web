@@ -35,6 +35,7 @@ import { TimeView } from './plot/timeview.js';
 import { OccupancyView } from './plot/occupancy.js';
 import { Stats } from './plot/stats.js';
 import { Cal } from './plot/cal.js';
+import { BANDS } from './plot/bands.js';
 
 const log = makeLog($('#log'));
 
@@ -117,6 +118,12 @@ function setStatus(text, connected) {
   recording.refresh();
   diag.refresh();
   $('#replayLoad').disabled = connected;
+  // One source at a time: the bar shows either the three ways in, or Disconnect.
+  for (const id of ['#connect', '#sim', '#replayLoad']) $(id).hidden = connected;
+  $('#disconnect').hidden = !connected;
+  $('#emptyState').hidden = connected;
+  document.body.classList.toggle('is-idle', !connected);
+  updateTakeover();
   $('#status').textContent = text;
   $('#status').title = text;
   $('#status').className = connected ? 'ok' : '';
@@ -133,7 +140,8 @@ function applyLimits(info) {
   const rates = [...info.rates].sort((a, b) => b - a);
   rate.replaceChildren(...rates.map(r => new Option(`${r / 1e6} MHz · ${r / 1e6} MS/s`, r)));
   rate.value = rates.includes(keep) ? keep : rates[0];
-  rate.disabled = rates.length < 2;
+  rate.dataset.single = rates.length < 2 ? '1' : '';
+  updateTakeover();
   const bw = $('#bw'), keepBw = bw.value, lim = info.bandwidth;
   const steps = lim ? BW_STEPS.filter(m => m >= lim[0] && m <= lim[1]) : [];
   if (lim && !steps.includes(lim[1])) steps.unshift(lim[1]);
@@ -225,6 +233,102 @@ async function stop(silent) {
 $('#connect').addEventListener('click', () => start(false));
 $('#sim').addEventListener('click', () => start(true));
 $('#disconnect').addEventListener('click', () => stop(false));
+$('#emptyConnect').addEventListener('click', () => start(false));
+$('#emptySim').addEventListener('click', () => start(true));
+
+// ---- tuning helpers: ±5 MHz steps and a channel picker ----
+function tuneTo(mhz) {
+  const f = Math.min(6000, Math.max(100, Math.round(mhz)));
+  if (f === Number($('#freq').value)) return;
+  $('#freq').value = f;
+  $('#freq').dispatchEvent(new Event('change'));
+  log(`tune → ${f} MHz`);
+}
+$('#freqDown').addEventListener('click', () => tuneTo(Number($('#freq').value) - 5));
+$('#freqUp').addEventListener('click', () => tuneTo(Number($('#freq').value) + 5));
+{
+  const jump = $('#chanJump');
+  const group = (label, band, pick = () => true) => {
+    const g = document.createElement('optgroup'); g.label = label;
+    for (const c of BANDS[band].channels.filter(pick)) g.appendChild(new Option(`${BANDS[band].prefix}${c.ch} · ${c.mhz} MHz`, c.mhz));
+    jump.appendChild(g);
+  };
+  group('Wi‑Fi', 'wifi');
+  group('BLE advertising', 'ble', c => c.key);
+  group('802.15.4 (Zigbee / Thread)', 'z154');
+  jump.addEventListener('change', () => { if (jump.value) tuneTo(Number(jump.value)); jump.value = ''; });
+}
+
+// ---- presets: one click sets decoder, overlay and occupancy band together ----
+const PRESETS = {
+  scan: { decoder: 'off', band: 'wifi', widest: true },
+  ble: { decoder: 'ble-adv', band: 'ble' },
+  z154: { decoder: 'ieee802154', band: 'z154' },
+  wifi: { decoder: 'wifi-dsss', band: 'wifi' },
+};
+const PRESET_OF_DECODER = { 'off': 'scan', 'ble-adv': 'ble', 'ieee802154': 'z154', 'wifi-dsss': 'wifi', 'wifi-ofdm': 'wifi' };
+const presetButtons = [...document.querySelectorAll('.preset')];
+const markPreset = name => { for (const b of presetButtons) b.setAttribute('aria-pressed', String(b.dataset.preset === name)); };
+function applyPreset(name) {
+  const p = PRESETS[name];
+  if (!p) return;
+  $('#bands').value = p.band;
+  $('#occband').value = p.band; occupancy.reset();
+  if (p.widest) {
+    const rate = $('#rate'), top = String(Math.max(...[...rate.options].map(o => Number(o.value))));
+    if (rate.value !== top) { rate.value = top; rate.dispatchEvent(new Event('change')); }
+  }
+  if ($('#decDecoder').value !== p.decoder) { $('#decDecoder').value = p.decoder; $('#decDecoder').dispatchEvent(new Event('change')); }
+  markPreset(name);
+  log(`[preset] ${name}`);
+}
+for (const b of presetButtons) b.addEventListener('click', () => applyPreset(b.dataset.preset));
+
+// ---- "the decoder is tuning for you" ----
+// Auto tune + hop and Optimize rate overwrite the frequency and span on a live
+// board. Say so next to those controls and lock them, instead of letting the
+// values change under the user's hands.
+function updateTakeover() {
+  const dec = $('#decDecoder').value;
+  const live = session.connected && !session.simulated && !session.replay;
+  const hopping = live && dec !== 'off' && $('#decAuto').checked;
+  const rateLocked = live && dec !== 'off' && $('#decOptRate').checked;
+  for (const id of ['#freq', '#freqDown', '#freqUp', '#chanJump']) $(id).disabled = hopping;
+  $('#rate').disabled = rateLocked || $('#rate').dataset.single === '1';
+  $('#tuneAuto').hidden = !(hopping || rateLocked);
+  $('#tuneAutoText').textContent = [
+    hopping && 'It steps across its channels every 3 s, so the frequency is locked.',
+    rateLocked && 'The span is held at the lowest rate the decoder can use.',
+  ].filter(Boolean).join(' ');
+}
+$('#decDecoder').addEventListener('change', () => { markPreset(PRESET_OF_DECODER[$('#decDecoder').value] || 'scan'); updateTakeover(); });
+$('#decAuto').addEventListener('change', updateTakeover);
+$('#decOptRate').addEventListener('change', updateTakeover);
+$('#tuneManual').addEventListener('click', () => {
+  for (const id of ['#decAuto', '#decOptRate']) if ($(id).checked) { $(id).checked = false; $(id).dispatchEvent(new Event('change')); }
+  log('[decode] manual tuning: auto tune + hop and optimize rate are off (tick them in the Packets panel to hand control back)');
+});
+
+// ---- secondary views: one at a time ----
+// A hidden canvas has no size, so its view draws nothing useful until its tab
+// is shown; the next capture (a fraction of a second away) fills it in.
+const tabs = [...document.querySelectorAll('.tab')];
+function showTab(name) {
+  for (const t of tabs) {
+    const on = t.dataset.tab === name;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+    $('#view-' + t.dataset.tab).hidden = !on;
+  }
+}
+tabs.forEach((t, i) => {
+  t.addEventListener('click', () => showTab(t.dataset.tab));
+  t.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    showTab(next.dataset.tab); next.focus();
+  });
+});
 
 $('#rate').addEventListener('change', () => { spectrum.reset(); packets.refreshHint(); log(`span → ${Number($('#rate').value) / 1e6} MHz`); });
 $('#bw').addEventListener('change', () => log(`analog filter → ${$('#bw').value === 'auto' ? 'auto' : $('#bw').value + ' MHz'}`));
@@ -293,4 +397,4 @@ $('#logcmd').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preve
 if (!navigator.serial) $('#nowebserial').hidden = false;
 
 setStatus('Not connected', false);
-log('Ready. Click "Try without hardware" for the simulator, or "Connect board" with a board running ESP-SDR burst firmware (XIAO ESP32-S3 is the tested default; C5 and C3 also work).');
+log('Ready. Click "Try simulator" for the simulator, "Open recording…" for a .sigmf file, or "Connect board" with a board running ESP-SDR burst firmware (XIAO ESP32-S3 is the tested default; C5 and C3 also work).');
