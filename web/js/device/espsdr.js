@@ -138,6 +138,9 @@ export class EspSdr {
     this.pumping = null;
     this._busy = Promise.resolve();   // see _exclusive()
     this._interrupted = false;        // see interrupt()
+    this.caps = [];                   // capability words from CAPS, as the board sent them
+    // What has gone wrong on the link since Connect, for the console's health line.
+    this.health = { timeouts: 0, damaged: 0, resyncs: 0, interrupts: 0, resets: 0, lastError: null, lastErrorAt: null };
     this.family = null; this.maxSamples = 16380;
     this.rxRates = [80000000];
     this.bwLimits = null;          // [min, max, step, default] MHz from LIMITS?, or null
@@ -296,6 +299,7 @@ export class EspSdr {
   interrupt() {
     if (!this.port && !this.writer) return Promise.reject(new Error('Connect the board first.'));
     this._abortPending();
+    this.health.interrupts++;
     return this._exclusive(async () => {
       this._interrupted = false;
       this.queue = []; this.queued = 0;
@@ -316,6 +320,7 @@ export class EspSdr {
     if (!this.port) return Promise.reject(new Error('Connect the board first.'));
     if (typeof this.port.setSignals !== 'function') return Promise.reject(new Error('This browser cannot drive the serial control lines.'));
     this._abortPending();
+    this.health.resets++;
     return this._exclusive(async () => {
       this._interrupted = false;
       await this.port.setSignals({ dataTerminalReady: false, requestToSend: true });
@@ -357,6 +362,7 @@ export class EspSdr {
 
     await this._cmd('CAPS');
     const caps = (await this._line()).split(' ');
+    this.caps = caps.filter(Boolean);
     this.hasGain = caps.includes('GAIN');
     this.hasHwAgc = caps.includes('HWAGC');
     this.hasGpio = caps.includes('GPIO');
@@ -490,7 +496,10 @@ export class EspSdr {
         break;
       } catch (e) {
         if (this.failed || !['TIMEOUT', 'DAMAGED'].includes(e.code)) throw e;
+        this.health[e.code === 'TIMEOUT' ? 'timeouts' : 'damaged']++;
+        this.health.lastError = e.message; this.health.lastErrorAt = Date.now();
         try { await this._sync(); } catch (se) { throw new Error(`${e.message}; resync failed: ${se.message}`); }
+        this.health.resyncs++;
         if (attempt >= 5) throw new Error(`Capture failed after 6 tries: ${e.message}`);
       }
     }

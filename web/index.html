@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.2.0">
+<link rel="stylesheet" href="css/style.css?v=1.3.0">
 </head>
 <body>
 <div class="wrap">
@@ -225,6 +225,8 @@
   <div class="stabs" role="tablist" aria-label="Settings">
     <button class="stab" role="tab" id="stab-adv" data-panel="spanel-adv" aria-controls="spanel-adv" aria-selected="true">Advanced</button>
     <button class="stab" role="tab" id="stab-rec" data-panel="spanel-rec" aria-controls="spanel-rec" aria-selected="false" tabindex="-1">Recording options</button>
+    <button class="stab" role="tab" id="stab-board" data-panel="spanel-board" aria-controls="spanel-board" aria-selected="false" tabindex="-1">Board</button>
+    <button class="stab" role="tab" id="stab-set" data-panel="spanel-set" aria-controls="spanel-set" aria-selected="false" tabindex="-1">Settings</button>
     <button class="stab" role="tab" id="stab-diag" data-panel="spanel-diag" aria-controls="spanel-diag" aria-selected="false" tabindex="-1">Diagnostics</button>
   </div>
   <div role="tabpanel" id="spanel-adv" aria-labelledby="stab-adv">
@@ -261,6 +263,26 @@
   <label class="inline" title="All bursts: a faithful capture (the default). Only bursts that decode: keeps just the bursts where the active decoder found something (access address, CRC pass or fail) — dense fixtures, but it drops the misses and needs a decoder on.">Keep <select id="recMode"><option value="all" selected>all bursts</option><option value="on-decode">only bursts that decode</option></select></label>
   <p class="hint" style="margin:8px 0 0">Recordings are SigMF archives (ci8 / ci16, one capture entry per burst) — bit-identical on replay, and they open in GNU Radio, inspectrum and friends.</p>
   </div>
+  <div role="tabpanel" id="spanel-board" aria-labelledby="stab-board" hidden>
+    <p id="boardEmpty" class="hint" style="margin:0">Connect a board, the simulator or a recording to see what it reports about itself.</p>
+    <dl id="boardFacts" class="facts" hidden></dl>
+    <div id="boardGpio" hidden>
+      <h3 class="subhead">GPIO</h3>
+      <p class="hint" style="margin:0 0 8px">Drives spare pins on the board. Float leaves a pin unconnected; check what is wired to a pin before setting it low or high.</p>
+      <div id="gpioPins"></div>
+    </div>
+  </div>
+  <div role="tabpanel" id="spanel-set" aria-labelledby="stab-set" hidden>
+    <label class="inline"><input type="checkbox" id="setRemember" checked> Remember settings on this device</label>
+    <div class="logrow" style="margin-top:10px">
+      <button id="setExport" class="small">Export settings…</button>
+      <button id="setImport" class="small">Import settings…</button>
+      <input type="file" id="setImportFile" accept=".json,application/json" hidden>
+      <button id="setReset" class="small">Reset to defaults</button>
+      <span id="setStatus" class="recstatus" role="status"></span>
+    </div>
+    <p class="hint" style="margin:10px 0 0">Covers the Tune, Display, Decode, Advanced and Recording options controls and the view options inside the windows. The theme, the window layout and the console preferences are remembered separately and are not in the file.</p>
+  </div>
   <div role="tabpanel" id="spanel-diag" aria-labelledby="stab-diag" hidden>
   <p class="hint" style="margin:0 0 10px">Records the board’s raw replies to a fixed set of commands (with timing) plus three timed test
     captures, alongside browser and session details. Changes nothing on the board. Attach the JSON to a
@@ -281,6 +303,7 @@
       <button id="linkInterrupt" class="small" disabled title="Abandon whatever the page is waiting for, drop unread bytes and resync with the firmware. The board keeps running; captures stay paused until you resume.">Interrupt</button>
       <button id="boardReset" class="small" disabled title="Reboot the chip through the serial control lines, then sync and negotiate again. On some boards the USB port drops and you need to reconnect.">Reset board</button>
       <span class="toolsep" aria-hidden="true"></span>
+      <label class="inline" title="Show the time at the start of each line, on screen and in the saved file"><input type="checkbox" id="logStamps" checked> timestamps</label>
       <label class="inline">Log <select id="logMode"><option value="all" selected>everything</option><option value="io">commands + replies</option><option value="cmd">commands only</option></select></label>
       <button id="logDownload" class="small" title="Save what is shown, with a header describing the session, as a .txt file">Download .txt</button>
       <button id="logCopy" class="small">Copy</button>
@@ -290,12 +313,14 @@
   </div>
   <div id="consoleBody">
     <div class="termpanel">
-      <div id="log" role="log" aria-label="Console output"></div>
+      <div id="log" role="log" aria-label="Console output" title="Drag the bottom-right corner to resize"></div>
+      <div class="quickbar" id="quickCmds" role="group" aria-label="Quick commands" hidden></div>
       <div class="logbar">
         <input id="logcmd" placeholder="Firmware command, e.g. INFO  ·  ↑ ↓ for earlier commands  ·  not sent in the simulator" aria-label="Firmware command">
         <button id="logsend" class="small">Send</button>
       </div>
     </div>
+    <div id="linkHealth" class="spechint linkhealth" role="status">link: not connected</div>
   </div>
 </div>
 
@@ -311,6 +336,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.2.0"></script>
+<script type="module" src="js/app.js?v=1.3.0"></script>
 </body>
 </html>

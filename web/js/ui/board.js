@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/**
+ * The Board tab: what the connected board reported about itself when it was
+ * negotiated, in readable form, plus a control for the GPIO pins the firmware
+ * exposes. Nothing here asks the board anything new except a GPIO change.
+ */
+import { $ } from '../plot/dom.js';
+
+const mhz = hz => `${hz / 1e6}`;
+
+/** Label / value pairs for the current source. Pure, so it can be tested without a page. */
+export function boardFacts(radio, session) {
+  if (!radio || !session.connected) return [];
+  const source = session.replay ? 'Recording' : session.simulated ? 'Simulator' : 'Board';
+  const facts = [['Source', source]];
+  if (radio.deviceName) facts.push(['Device', radio.deviceName]);
+  if (radio.identity) facts.push(['Firmware reply', radio.identity]);
+  if (session.replay) return facts;
+  if (radio.maxSamples) facts.push(['Burst length', `up to ${radio.maxSamples} samples`]);
+  if (radio.caps?.length) facts.push(['Capabilities', radio.caps.join(' ')]);
+  if (radio.rxRates?.length) facts.push(['Sample rates', radio.rxRates.map(mhz).join(', ') + ' MS/s']);
+  if (radio.sampleBits?.length) facts.push(['Sample depth', radio.sampleBits.join(' or ') + '-bit I/Q']);
+  if (radio.gainMax != null && !session.simulated) {
+    facts.push(['Gain', radio.hasGain === false ? 'not adjustable'
+      : `index ${radio.gainMin} to ${radio.gainMax}, step ${radio.gainStep}${radio.hasHwAgc ? ', hardware AGC available' : ''}`]);
+  }
+  if (!session.simulated) {
+    facts.push(['Analog filter', radio.bwLimits ? `${radio.bwLimits[0]} to ${radio.bwLimits[1]} MHz, step ${radio.bwLimits[2]}` : 'not adjustable']);
+    facts.push(['GPIO', radio.hasGpio && radio.gpioPins?.length ? radio.gpioPins.map(p => p.pin).join(', ') : 'none exposed']);
+  }
+  return facts;
+}
+
+const PIN_STATES = [['Z', 'Float'], ['0', 'Low'], ['1', 'High']];
+
+export function initBoard({ session, log }) {
+  const ui = { empty: $('#boardEmpty'), facts: $('#boardFacts'), gpio: $('#boardGpio'), pins: $('#gpioPins') };
+
+  function renderPins(radio) {
+    const live = session.connected && !session.simulated && !session.replay;
+    const pins = live && radio.hasGpio ? radio.gpioPins || [] : [];
+    ui.gpio.hidden = !pins.length;
+    ui.pins.replaceChildren(...pins.map(p => {
+      const row = document.createElement('div'); row.className = 'gpiorow'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', `GPIO ${p.pin}`);
+      const name = document.createElement('span'); name.textContent = `GPIO ${p.pin}`; row.appendChild(name);
+      for (const [state, label] of PIN_STATES) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'small';
+        b.textContent = label; b.setAttribute('aria-pressed', String(p.state === state));
+        b.addEventListener('click', async () => {
+          try { await radio.setGpio(p.pin, state); log(`[board] GPIO ${p.pin} → ${label.toLowerCase()}`); }
+          catch (e) { log(`⚠ [board] GPIO ${p.pin}: ${e.message}`); }
+          refresh();
+        });
+        row.appendChild(b);
+      }
+      return row;
+    }));
+  }
+
+  function refresh() {
+    const radio = session.radio, facts = boardFacts(radio, session);
+    ui.empty.hidden = facts.length > 0; ui.facts.hidden = !facts.length;
+    ui.facts.replaceChildren(...facts.flatMap(([k, v]) => {
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = k; dd.textContent = v; return [dt, dd];
+    }));
+    if (radio) renderPins(radio); else { ui.gpio.hidden = true; ui.pins.replaceChildren(); }
+  }
+
+  refresh();
+  return { refresh };
+}

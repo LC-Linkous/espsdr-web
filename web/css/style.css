@@ -471,3 +471,18 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 .toolsep { width: 1px; height: 20px; background: var(--line-strong); margin: 0 6px; }
 .consolepanel .termpanel { margin-top: 0; box-shadow: none; }
 .consolepanel #log { height: 265px; }   /* 5 lines taller than the 160px it used to be */
+.consolepanel #log { resize: vertical; min-height: 120px; max-height: 80vh; }
+.quickbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 0; border-top: 1px solid var(--line); }
+.quickbar button { font-family: var(--mono); font-size: 12px; font-weight: 400; padding: 3px 10px; }
+.quickbar + .logbar { border-top: 0; }
+.linkhealth { margin: 8px 2px 0; }
+
+/* ---- Board and Settings tabs ---- */
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; margin: 0; font-size: 14px; }
+.facts dt { color: var(--faint); font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; padding-top: 2px; }
+.facts dd { margin: 0; font-family: var(--mono); font-size: 13px; word-break: break-word; }
+.subhead { font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 18px 0 6px; }
+.gpiorow { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-family: var(--mono); font-size: 13px; }
+.gpiorow span { min-width: 5.5em; }
+.gpiorow button[aria-pressed="true"] { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+

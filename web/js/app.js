@@ -29,6 +29,8 @@ import { initPackets } from './ui/packets.js';
 import { initDiag } from './ui/diag.js';
 import { $ } from './plot/dom.js';
 import { initConsole } from './ui/console.js';
+import { initBoard } from './ui/board.js';
+import { initSettings } from './ui/settings.js';
 import { SpectrumView } from './plot/spectrum.js';
 import { WaterfallView } from './plot/waterfall.js';
 import { IqView } from './plot/iq.js';
@@ -44,6 +46,7 @@ import { createPanes } from './ui/panes.js';
 const { log } = initConsole({ send: cmd => sendCommand(cmd), describe: () => describeSession() });
 
 // Shared, read live by the panels.
+let savedSettings = null;      // the Settings tab's store; set once every control is wired (end of this file)
 const session = { radio: null, running: false, simulated: false, connected: false, replay: false, paused: false };
 
 // ---- capture settings from the controls ----
@@ -95,6 +98,7 @@ const recording = initRecorder({
   decoderActive: () => $('#decDecoder').value !== 'off',
 });
 const diag = initDiag({ log, session, settings, version: VERSION });
+const board = initBoard({ session, log });
 const packets = initPackets({
   log, session,
   rates: () => [...$('#rate').options].map(o => Number(o.value)),
@@ -128,6 +132,7 @@ function setStatus(text, connected) {
   $('#emptyState').hidden = connected;
   $('#capPause').disabled = $('#linkInterrupt').disabled = !connected;
   $('#boardReset').disabled = !(connected && !session.simulated && !session.replay);
+  board.refresh(); renderQuick(); renderHealth();
   document.body.classList.toggle('is-idle', !connected);
   updateTakeover();
   $('#status').textContent = text;
@@ -147,6 +152,7 @@ function applyLimits(info) {
   rate.replaceChildren(...rates.map(r => new Option(`${r / 1e6} MHz · ${r / 1e6} MS/s`, r)));
   rate.value = rates.includes(keep) ? keep : rates[0];
   rate.dataset.single = rates.length < 2 ? '1' : '';
+  savedSettings?.restore(['rate', 'bw']);   // the options just rebuilt may include what was remembered
   updateTakeover();
   const bw = $('#bw'), keepBw = bw.value, lim = info.bandwidth;
   const steps = lim ? BW_STEPS.filter(m => m >= lim[0] && m <= lim[1]) : [];
@@ -290,6 +296,7 @@ function applyPreset(name) {
   }
   if ($('#decDecoder').value !== p.decoder) { $('#decDecoder').value = p.decoder; $('#decDecoder').dispatchEvent(new Event('change')); }
   markPreset(name);
+  savedSettings?.save();                    // the overlay and band were set without firing events
   log(`[preset] ${name}`);
 }
 for (const b of presetButtons) b.addEventListener('click', () => applyPreset(b.dataset.preset));
@@ -466,6 +473,7 @@ $('#boardReset').addEventListener('click', async () => {
   try {
     const info = await radio.reset();
     applyLimits(info);
+    board.refresh(); renderQuick();
     log(`[link] board is back: ${info.identity}`);
     setPaused(false, true); log('[link] captures resumed');
   } catch (e) {
@@ -474,7 +482,35 @@ $('#boardReset').addEventListener('click', async () => {
   }
 });
 
-// ---- settings tabs: Advanced / Recording options / Diagnostics ----
+// ---- quick commands: read-only queries the connected firmware says it answers ----
+function renderQuick() {
+  const radio = session.radio, bar = $('#quickCmds');
+  const caps = liveBoard() && radio ? radio.caps || [] : null;
+  const cmds = !caps ? [] : ['INFO', 'CAPS', ...(caps.includes('RXLIMITS') ? ['LIMITS?'] : []), ...(caps.includes('GAIN') ? ['GAIN?'] : []), ...(caps.includes('GPIO') ? ['GPIO?'] : [])];
+  bar.hidden = !cmds.length;
+  bar.replaceChildren(...cmds.map(c => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'small'; b.textContent = c;
+    b.addEventListener('click', () => sendCommand(c));
+    return b;
+  }));
+}
+
+// ---- link health: what has gone wrong on the serial link since Connect ----
+function renderHealth() {
+  const radio = session.radio, el = $('#linkHealth');
+  if (!session.connected || !radio) { el.textContent = 'link: not connected'; return; }
+  if (!liveBoard()) { el.textContent = `link: ${session.replay ? 'recording' : 'simulator'} (no serial link)${session.paused ? ' · captures paused' : ''}`; return; }
+  const h = radio.health || {}, n = (k, one, many = one + 's') => `${h[k] || 0} ${h[k] === 1 ? one : many}`;
+  const ago = h.lastErrorAt ? Math.round((Date.now() - h.lastErrorAt) / 1000) : null;
+  el.textContent = [
+    `link: ${session.paused ? 'captures paused' : 'capturing'}`,
+    n('timeouts', 'timeout'), n('damaged', 'damaged capture'), n('resyncs', 'resync'), n('interrupts', 'interrupt'), n('resets', 'reset'),
+    h.lastError ? `last error ${ago < 90 ? ago + ' s' : Math.round(ago / 60) + ' min'} ago: ${h.lastError}` : 'no errors',
+  ].join(' · ');
+}
+setInterval(renderHealth, 1000);
+
+// ---- settings tabs: Advanced / Recording options / Board / Settings / Diagnostics ----
 for (const list of document.querySelectorAll('.stabs')) {
   const stabs = [...list.querySelectorAll('.stab')];
   const pick = tab => {
@@ -493,6 +529,9 @@ for (const list of document.querySelectorAll('.stabs')) {
     });
   });
 }
+
+// Remembered settings are applied last, once every control has its listeners.
+savedSettings = initSettings({ log, version: VERSION });
 
 // Browser capability hint
 if (!navigator.serial) $('#nowebserial').hidden = false;

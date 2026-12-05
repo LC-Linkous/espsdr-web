@@ -30,6 +30,8 @@ jobs:
         run: node tests/radio_interrupt_test.mjs
       - name: Console log modes and text file
         run: node tests/console_test.mjs
+      - name: Settings file handling and board facts
+        run: node tests/settings_board_test.mjs
       - name: Diagnostics collector
         run: node tests/diag_test.mjs
       - name: Decoder rate optimization (audit item 4)

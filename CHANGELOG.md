@@ -38,7 +38,18 @@ or protocol code changed.
   reboots the chip through the serial control lines (RTS), then syncs and
   negotiates again (`EspSdr.interrupt()` / `reset()`; not yet tried on
   hardware).
-- Advanced, Recording options and Diagnostics share one tabbed panel.
+- The console also has a timestamps toggle, a drag handle to resize it
+  (height remembered), quick-command buttons for the read-only queries the
+  connected firmware supports, and a link health line (timeouts, damaged
+  captures, resyncs, interrupts, resets, last error).
+- Advanced, Recording options, Board, Settings and Diagnostics share one
+  tabbed panel.
+- **Board tab:** what the board reported when it was negotiated (firmware
+  reply, capabilities, sample rates and depth, gain range, analog filter),
+  plus Float / Low / High controls for the GPIO pins the firmware exposes.
+- **Settings tab:** the page's controls are remembered between visits (can be
+  turned off), with Reset to defaults and Export / Import as a JSON file.
+  Imported files are checked: unknown keys and wrong types are ignored.
 - An empty state replaces the blank plots before a source is running.
 - The previous layout is kept, unchanged, at `web/classic/` (served as
   `classic/`), linked from the footer.
