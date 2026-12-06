@@ -6,7 +6,7 @@ The top-level licence is the **GNU General Public License, version 3**
 | What | Where | Licence | Why |
 |---|---|---|---|
 | ESP-SDR serial client | `web/js/device/espsdr.js` (and the frozen copy in `web/classic/`) | **GPL-3.0-or-later** | Adapted from espsdr-demo's `radio.js`, which contains portions from [ESPARGOS/esp-web-sdr](https://github.com/ESPARGOS/esp-sdr) (GPL-3.0-or-later). It keeps the licence it arrived with. |
-| Everything else | the rest, including `web/classic/`, `tests/`, `tools/`, `fixtures/` and the documents | **GPL-3.0-only**, © 2026 LC Linkous | Original work (much of it first written for [espsdr-demo](https://github.com/interactive-hardware-interfacing/espsdr-demo) by the same author, copied here by the copyright holder). |
+| Everything else | the rest, including `web/classic/`, `tests/`, `tools/`, `fixtures/`, `hardware-log/` and the documents | **GPL-3.0-only**, © 2026 LC Linkous | Original work (much of it first written for [espsdr-demo](https://github.com/interactive-hardware-interfacing/espsdr-demo) by the same author, copied here by the copyright holder). |
 
 Files that carry an `SPDX-License-Identifier` line say the same thing in
 machine-readable form. A file without one is covered by the row it falls

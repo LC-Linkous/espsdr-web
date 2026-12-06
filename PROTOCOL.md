@@ -17,7 +17,7 @@ upstream does, and it does not move when upstream moves.
 | [`fixtures/protocol_baseline.json`](fixtures/protocol_baseline.json) | The conversation itself: each command the page sends, in session order, with the pattern its reply must match. |
 | `PROTOCOL_BASELINE` in `web/js/device/espsdr.js` | The protocol number (the `6` in `S3SDR 6 burst 16380`). The page connects to a board that reports another number, and warns in the console and on the Board tab. |
 | `node tests/protocol_baseline_test.mjs` (CI) | Replays the fixture against the page's serial client: the page sends exactly these commands in this order. |
-| `python3 tools/hw_baseline.py <port>` (bench) | Replays the fixture against a real board. Run it on stock ESP-SDR and on any other firmware, on the same board, to show they agree on the wire. |
+| `python tools/hw_baseline.py <port> --label "<board>, <firmware>"` (bench) | Replays the fixture against a real board and saves the result under [`hardware-log/`](hardware-log/). Run it on stock ESP-SDR and on any other firmware, on the same board, to show they agree on the wire. |
 | [`tools/upstream_watch.json`](tools/upstream_watch.json) | The pinned upstream commit and a hash of each upstream file that defines these commands. |
 
 ### When upstream changes

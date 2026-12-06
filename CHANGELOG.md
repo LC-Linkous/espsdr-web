@@ -15,8 +15,11 @@
   upstream commit `3ab3b65`**: `PROTOCOL.md` states it,
   `fixtures/protocol_baseline.json` is the conversation, and
   `tests/protocol_baseline_test.mjs` replays it against the serial client.
-- `tools/hw_baseline.py <port>` replays the same conversation against a real
-  board (needs pyserial).
+- `tools/hw_baseline.py <port> --label "…"` replays the same conversation
+  against a real board (needs pyserial) and saves the result, with link
+  timing, under `hardware-log/`.
+- Issue forms: bug report, hardware test report, upstream protocol change,
+  idea. The weekly watch labels its issue `upstream`.
 - `tools/upstream_watch.mjs` and a weekly workflow compare upstream's protocol
   files with pinned hashes and open an issue when they change. Nothing updates
   itself.
