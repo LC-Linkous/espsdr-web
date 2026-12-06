@@ -1,0 +1,48 @@
+{
+  "about": "The conversation this page has with ESP-SDR burst firmware: every command it relies on, in the order a session uses them, with the shape of each reply. Frozen at the baseline below. tests/protocol_baseline_test.mjs replays it against the page's serial client; tools/hw_baseline.py replays it against a real board (stock ESP-SDR or this project's own firmware).",
+  "baseline": {
+    "protocol": 6,
+    "upstream": "https://github.com/ESPARGOS/esp-sdr",
+    "commit": "3ab3b65bb62f2d9427ee33c2c3b627427e729294",
+    "commit_date": "2026-11-16",
+    "frozen": "2026-12-05"
+  },
+  "serial": { "baud": 2000000, "line_end": "\n", "error_prefix": "ERR" },
+  "steps": [
+    { "id": "sync", "send": "SYNC {nonce}", "expect": "^SYNC {nonce}$", "example": "SYNC 1796512345678",
+      "note": "After opening the port and after any damaged transfer: discard everything up to the echoed nonce." },
+    { "id": "info", "send": "INFO", "expect": "^(ESP32|C2|C3|C5|C6|C61|H2|S2|S3|S31)SDR 6 burst [0-9]+$", "example": "S3SDR 6 burst 16380",
+      "note": "Family, protocol version (6), mode, longest capture in samples." },
+    { "id": "caps", "send": "CAPS", "expect": "^CAPS( [A-Z0-9_]+)*$", "example": "CAPS GAIN HWAGC GPIO RXLIMITS VERSION",
+      "note": "Optional features. The page reads GAIN, HWAGC, GPIO, LPFANA, RXLIMITS, VERSION, and RX40 / RX16 on builds without RXLIMITS. Unknown words are ignored." },
+    { "id": "limits", "send": "LIMITS?", "when": "RXLIMITS", "expect": "^LIMITS \\{.*\\}$",
+      "example": "LIMITS {\"gain\":[0,60,1],\"bandwidth\":[14,62,1,0],\"rates\":[80000000,40000000,16000000],\"bits\":[8,10]}",
+      "json_after": "LIMITS ", "json_keys": { "gain": "array", "rates": "array", "bits": "array" },
+      "note": "gain [min,max,step]; bandwidth [min,max,step,default] or null; rates in samples/s; bits per I/Q component." },
+    { "id": "gpio", "send": "GPIO?", "when": "GPIO", "expect": "^GPIO( [0-9]+:[Z01])*$", "example": "GPIO 4:Z 5:Z",
+      "note": "Spare output pins and their state." },
+    { "id": "version", "send": "VERSION?", "when": "VERSION", "expect": "^VERSION \\{.*\\}$",
+      "example": "VERSION {\"revision\":\"3ab3b65bb62f2d9427ee33c2c3b627427e729294\",\"build_date\":\"2026-11-16\",\"build_timestamp\":\"2026-11-16T12:00:00Z\",\"profile\":\"esp32s3\"}",
+      "json_after": "VERSION ", "json_keys": { "revision": "string" },
+      "note": "Which build is running. Informational." },
+    { "id": "freq", "send": "FREQ 2442", "expect": "^OK$", "example": "OK",
+      "note": "Whole MHz, 100 to 6000. OK does not guarantee the synthesiser locked." },
+    { "id": "gain", "send": "GAIN HARDWARE", "when": "GAIN", "expect": "^OK$", "example": "OK",
+      "note": "Or GAIN MANUAL <index>; indices are table entries, not dB." },
+    { "id": "capture", "send": "CAP16 16380 0", "expect": "^DATA 16380 [0-9a-fA-F]{1,8} [0-9]+$", "example": "DATA 16380 1c291ca3 205",
+      "binary": { "bytes": 32760, "crc32": "the hex field of the DATA line, zlib polynomial, over the payload" },
+      "note": "8-bit I/Q, 16380 samples, rate code 0 (80 MS/s). The DATA line is followed by 2 bytes per sample. CAP20 packs 10-bit I/Q into 20 bits per sample." },
+    { "id": "bandwidth", "send": "BANDWIDTH 20", "when": "RXLIMITS", "expect": "^OK$", "example": "OK", "page_step": false,
+      "note": "Analog filter in MHz, 0 for the widest. Sent only when the Analog filter control is moved off Auto, so a default session does not include it; the hardware check sends it." },
+    { "id": "release", "send": "RELEASE", "expect": "^OK$", "example": "OK",
+      "note": "Sent on Disconnect so a client on the board's other interface can take over." }
+  ],
+  "also_used": [
+    { "send": "GAIN?", "expect": "^GAIN .+$", "note": "Gain range on builds without RXLIMITS; also a console quick command." },
+    { "send": "LPF AUTO", "expect": "^OK$", "when": "LPFANA", "note": "Restore the calibrated analog filter (C3)." },
+    { "send": "GPIO {pin} {Z|0|1}", "expect": "^OK GPIO {pin} {state}$", "when": "GPIO", "note": "Board tab pin buttons." },
+    { "send": "TRANSPORT?", "expect": "^TRANSPORT (USB|UART) [0-9]+$", "note": "Diagnostics only." },
+    { "send": "RANGE?", "expect": "^RANGE [0-9]+ [0-9]+ [0-9]+$", "note": "Diagnostics only." }
+  ],
+  "not_used": "RXRUN, CAP (raw words), SPEC, IQS and the streaming modes exist upstream; the page sends none of them."
+}

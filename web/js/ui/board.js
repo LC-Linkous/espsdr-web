@@ -1,21 +1,30 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-3.0-only
 /**
  * The Board tab: what the connected board reported about itself when it was
  * negotiated, in readable form, plus a control for the GPIO pins the firmware
  * exposes. Nothing here asks the board anything new except a GPIO change.
  */
 import { $ } from '../plot/dom.js';
+import { PROTOCOL_BASELINE } from '../device/espsdr.js';
 
 const mhz = hz => `${hz / 1e6}`;
 
 /** Label / value pairs for the current source. Pure, so it can be tested without a page. */
-export function boardFacts(radio, session) {
+export function boardFacts(radio, session, baseline = PROTOCOL_BASELINE) {
   if (!radio || !session.connected) return [];
   const source = session.replay ? 'Recording' : session.simulated ? 'Simulator' : 'Board';
   const facts = [['Source', source]];
   if (radio.deviceName) facts.push(['Device', radio.deviceName]);
   if (radio.identity) facts.push(['Firmware reply', radio.identity]);
   if (session.replay) return facts;
+  if (radio.protocol != null && !session.simulated) {
+    facts.push(['Protocol', radio.protocol === baseline ? `${radio.protocol} (the version this page is tested against)`
+      : `${radio.protocol}, but this page is tested against ${baseline}: ${radio.protocol > baseline ? 'the firmware is newer than the page' : 'the firmware is older than the page'}`]);
+  }
+  if (radio.build && !session.simulated) {
+    const b = radio.build, rev = b.revision ? b.revision.slice(0, 7) + (b.revision.endsWith('-dirty') ? ' (modified)' : '') : 'unknown';
+    facts.push(['Firmware build', [`revision ${rev}`, b.build_timestamp || b.build_date, b.profile && `profile ${b.profile}`].filter(Boolean).join(' · ')]);
+  } else if (!session.simulated && radio.caps?.length) facts.push(['Firmware build', 'not reported (this firmware has no VERSION query)']);
   if (radio.maxSamples) facts.push(['Burst length', `up to ${radio.maxSamples} samples`]);
   if (radio.caps?.length) facts.push(['Capabilities', radio.caps.join(' ')]);
   if (radio.rxRates?.length) facts.push(['Sample rates', radio.rxRates.map(mhz).join(', ') + ' MS/s']);

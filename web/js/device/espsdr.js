@@ -128,6 +128,12 @@ export function spectrum(iq, n, { window: winName = 'hann', iqCorrect = false } 
     10 * Math.log10(Math.max(1e-14, blocks ? sums[(j + n / 2) % n] / norm / blocks : 0)));
 }
 
+// The protocol version this page was written and tested against: the number in
+// the INFO reply (`S3SDR 6 burst 16380`). PROTOCOL.md records the upstream
+// commit the baseline was taken from; fixtures/protocol_baseline.json is the
+// conversation the tests replay.
+export const PROTOCOL_BASELINE = 6;
+
 // Rate code table from the firmware protocol doc.
 export const RATE_CODES = [80000000, 40000000, 20000000, 10000000, 8000000, 4000000, 16000000, 32000000, 10666667, 6400000];
 
@@ -139,6 +145,8 @@ export class EspSdr {
     this._busy = Promise.resolve();   // see _exclusive()
     this._interrupted = false;        // see interrupt()
     this.caps = [];                   // capability words from CAPS, as the board sent them
+    this.protocol = null;             // protocol version from INFO (compare with PROTOCOL_BASELINE)
+    this.build = null;                // { revision, build_date, build_timestamp, profile } from VERSION?, or null
     // What has gone wrong on the link since Connect, for the console's health line.
     this.health = { timeouts: 0, damaged: 0, resyncs: 0, interrupts: 0, resets: 0, lastError: null, lastErrorAt: null };
     this.family = null; this.maxSamples = 16380;
@@ -353,16 +361,17 @@ export class EspSdr {
   async _negotiate() {
     await this._cmd('INFO');
     const info = await this._line();
-    const m = /^(ESP32|C2|C3|C5|C6|C61|H2|S2|S3|S31)SDR \d+ burst (\d+)$/.exec(info);
+    const m = /^(ESP32|C2|C3|C5|C6|C61|H2|S2|S3|S31)SDR (\d+) burst (\d+)$/.exec(info);
     if (!m) throw new Error('This board is not running ESP-SDR burst firmware (got: "' + info + '"). Flash it from the Firmware section.');
     this.family = m[1];
-    this.maxSamples = Number(m[2]);
+    this.protocol = Number(m[2]);
+    this.maxSamples = Number(m[3]);
     this.identity = info;
     this.onLog('← ' + info);
 
     await this._cmd('CAPS');
     const caps = (await this._line()).split(' ');
-    this.caps = caps.filter(Boolean);
+    this.caps = caps.filter((c, i) => c && !(i === 0 && c === 'CAPS'));   // the reply line starts with the word CAPS
     this.hasGain = caps.includes('GAIN');
     this.hasHwAgc = caps.includes('HWAGC');
     this.hasGpio = caps.includes('GPIO');
@@ -394,8 +403,21 @@ export class EspSdr {
       const pins = line.slice(4).trim();
       this.gpioPins = pins ? pins.split(' ').map(e => { const [p, s] = e.split(':'); return { pin: Number(p), state: s }; }) : [];
     }
+    // Which build is this? Informational: a board that cannot say still works.
+    this.build = null;
+    if (caps.includes('VERSION')) {
+      await this._cmd('VERSION?');
+      const line = await this._line();
+      try {
+        const v = JSON.parse(line.replace(/^VERSION\s+/, ''));
+        if (v && typeof v === 'object') {
+          const text = k => typeof v[k] === 'string' ? v[k].slice(0, 80) : null;
+          this.build = { revision: text('revision'), build_date: text('build_date'), build_timestamp: text('build_timestamp'), profile: text('profile') };
+        }
+      } catch { /* an unreadable VERSION reply is not a reason to refuse the board */ }
+    }
     this.deviceName = this.family === 'ESP32' ? 'ESP32' : 'ESP32-' + this.family;
-    return { identity: info, family: this.family, device: this.deviceName, rates: this.rxRates, bandwidth: this.bwLimits, gpio: this.gpioPins };
+    return { identity: info, protocol: this.protocol, build: this.build, family: this.family, device: this.deviceName, rates: this.rxRates, bandwidth: this.bwLimits, gpio: this.gpioPins };
   }
 
   async disconnect() {

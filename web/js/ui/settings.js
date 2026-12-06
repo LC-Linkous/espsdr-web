@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-only
+// SPDX-License-Identifier: GPL-3.0-only
 /**
  * The Settings tab: remember the page's controls between visits, reset them,
  * and move them between machines as a small JSON file.

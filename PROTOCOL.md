@@ -4,6 +4,45 @@ The board end is ESPARGOS's ESP-SDR burst firmware, documented upstream:
 <https://github.com/ESPARGOS/esp-sdr/blob/main/docs/protocol.md>. This file
 records only what this page relies on.
 
+## Baseline
+
+The page is written and tested against **ESP-SDR burst protocol 6, as of
+upstream commit [`3ab3b65`](https://github.com/ESPARGOS/esp-sdr/commit/3ab3b65bb62f2d9427ee33c2c3b627427e729294)
+(16 November 2026)**, frozen here on 5 December 2026. "Compatible" means the
+commands in this file behave as described here. It does not mean everything
+upstream does, and it does not move when upstream moves.
+
+| Where the baseline lives | What it is |
+|---|---|
+| [`fixtures/protocol_baseline.json`](fixtures/protocol_baseline.json) | The conversation itself: each command the page sends, in session order, with the pattern its reply must match. |
+| `PROTOCOL_BASELINE` in `web/js/device/espsdr.js` | The protocol number (the `6` in `S3SDR 6 burst 16380`). The page connects to a board that reports another number, and warns in the console and on the Board tab. |
+| `node tests/protocol_baseline_test.mjs` (CI) | Replays the fixture against the page's serial client: the page sends exactly these commands in this order. |
+| `python3 tools/hw_baseline.py <port>` (bench) | Replays the fixture against a real board. Run it on stock ESP-SDR and on any other firmware, on the same board, to show they agree on the wire. |
+| [`tools/upstream_watch.json`](tools/upstream_watch.json) | The pinned upstream commit and a hash of each upstream file that defines these commands. |
+
+### When upstream changes
+
+`.github/workflows/upstream-watch.yml` runs `node tools/upstream_watch.mjs`
+weekly. If any pinned file differs upstream, or the protocol number in
+upstream's command table changes, it opens an issue (or comments on the open
+one) with links to the changes. Nothing is updated automatically. For each
+change, decide one of:
+
+- **Follow**: change the page (and fixture, and this file) to match, then re-pin.
+- **Ignore**: it does not touch a command the page uses; re-pin.
+- **Differ on purpose**: keep the baseline behaviour, say so in this file, re-pin.
+
+Re-pinning is `node tools/upstream_watch.mjs --update`, committed with a line
+in `CHANGELOG.md` saying which of the three it was.
+
+### Names reserved for this project
+
+Commands and `CAPS` words this project adds beyond the baseline start with
+**`XW_`** (for example `XW_TRIG`, advertised as `XW_TRIG` in `CAPS`), so they
+cannot collide with a name upstream introduces later. The page only uses an
+`XW_` command when the board lists it in `CAPS`, which keeps it working with
+stock ESP-SDR. Nothing uses the prefix yet.
+
 ## Serial
 
 Web Serial at 2 000 000 baud. Text commands end in `\n`; errors start with
@@ -14,11 +53,12 @@ discards everything up to its echo.
 
 | Send | Expect | Used for |
 |---|---|---|
-| `INFO` | `<FAMILY>SDR 6 burst <n>` | family (S3/C5/C3/…), burst length |
+| `INFO` | `<FAMILY>SDR 6 burst <n>` | family (S3/C5/C3/…), protocol version, burst length |
 | `CAPS` | `CAPS <flags…>` | `GAIN`, `HWAGC`, `LIMITS`, `LPFANA`, … |
 | `LIMITS?` | `LIMITS {json}` | gain range, `rates` (fills the Span menu), `bandwidth` [min,max,step,default] (fills the Analog-filter menu), `bits` |
 | `GAIN?` | `GAIN …` | fallback gain range on builds without `LIMITS?` |
-| `GPIO?` | `GPIO …` | spare GPIO list (unused in phase 1) |
+| `GPIO?` | `GPIO …` | spare GPIO list (Board tab pin buttons) |
+| `VERSION?` | `VERSION {json}` | which build is running (only when `CAPS` lists `VERSION`); shown on the Board tab |
 
 Older builds without `LIMITS?` advertise slower rates as `RX40` / `RX16` in
 `CAPS`.

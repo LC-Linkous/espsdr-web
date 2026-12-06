@@ -21,7 +21,7 @@
  * over last, so the copy-free transfer is safe).
  */
 
-import { EspSdr } from './device/espsdr.js';
+import { EspSdr, PROTOCOL_BASELINE } from './device/espsdr.js';
 import { SimSdr } from './device/sim.js';
 import { SigmfPlayer } from './device/player.js';
 import { initRecorder } from './ui/recorder.js';
@@ -221,6 +221,8 @@ async function start(useSim, player = null) {
     log(useSim ? 'Starting simulator…' : 'Requesting serial port…');
     const info = await radio.connect();
     log(`Connected: ${info.device}${info.simulated ? '' : ' · ' + info.identity}`);
+    if (info.build) log(`[firmware] build ${(info.build.revision || 'unknown').slice(0, 7)} · ${info.build.build_timestamp || info.build.build_date || 'undated'}${info.build.profile ? ' · ' + info.build.profile : ''}`);
+    if (!useSim && info.protocol != null && info.protocol !== PROTOCOL_BASELINE) log(`⚠ [firmware] this board speaks protocol ${info.protocol}; the page is tested against ${PROTOCOL_BASELINE}. Captures may misbehave: see the Board tab and PROTOCOL.md.`);
     applyLimits(info);
     setStatus(info.device, true);
     session.running = true; loop();

@@ -2,6 +2,31 @@
 
 ## [Unreleased] — task-first layout
 
+### Licence
+
+- The author's files are relicensed from GPL-2.0-only to **GPL-3.0-only**.
+  `web/js/device/espsdr.js` stays GPL-3.0-or-later, so the project is now one
+  work under GPLv3 and the documented v1.0 incompatibility is gone. `LICENSE`
+  is the GPLv3 text; `LICENSES.md` has the table and the history.
+
+### Protocol baseline (containing drift from upstream ESP-SDR)
+
+- The protocol the page relies on is frozen at **ESP-SDR burst protocol 6,
+  upstream commit `3ab3b65`**: `PROTOCOL.md` states it,
+  `fixtures/protocol_baseline.json` is the conversation, and
+  `tests/protocol_baseline_test.mjs` replays it against the serial client.
+- `tools/hw_baseline.py <port>` replays the same conversation against a real
+  board (needs pyserial).
+- `tools/upstream_watch.mjs` and a weekly workflow compare upstream's protocol
+  files with pinned hashes and open an issue when they change. Nothing updates
+  itself.
+- The page reads the protocol number from `INFO` and the build from
+  `VERSION?`, shows both on the Board tab, and warns when the board's protocol
+  number is not the baseline's.
+- `XW_` is reserved as the prefix for commands this project adds.
+
+### Page
+
 The page is reorganised around what the visitor wants to do; no decoder, DSP
 or protocol code changed.
 

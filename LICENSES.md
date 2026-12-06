@@ -1,31 +1,51 @@
 # Licences in this repository
 
-The top-level licence is **GPL-2.0-only** (see [`LICENSE`](LICENSE)).
-Copyright © 2026 LC Linkous.
+The top-level licence is the **GNU General Public License, version 3**
+(**GPL-3.0-only**; see [`LICENSE`](LICENSE)). Copyright © 2026 LC Linkous.
 
 | What | Where | Licence | Why |
 |---|---|---|---|
-| ESP-SDR serial client | `web/js/device/espsdr.js` | **GPL-3.0-or-later** | Adapted from espsdr-demo's `radio.js`, which contains portions from [ESPARGOS/esp-web-sdr](https://github.com/ESPARGOS/esp-sdr) (GPL-3.0). This file keeps that licence whatever the rest of the repo uses. It is a **core component** — every session drives the board through it. |
-| Everything else | the rest | **GPL-2.0-only**, © 2026 LC Linkous | Original work (much of it first written for [espsdr-demo](https://github.com/interactive-hardware-interfacing/espsdr-demo) by the same author, copied here by the copyright holder). |
+| ESP-SDR serial client | `web/js/device/espsdr.js` (and the frozen copy in `web/classic/`) | **GPL-3.0-or-later** | Adapted from espsdr-demo's `radio.js`, which contains portions from [ESPARGOS/esp-web-sdr](https://github.com/ESPARGOS/esp-sdr) (GPL-3.0-or-later). It keeps the licence it arrived with. |
+| Everything else | the rest, including `web/classic/`, `tests/`, `tools/`, `fixtures/` and the documents | **GPL-3.0-only**, © 2026 LC Linkous | Original work (much of it first written for [espsdr-demo](https://github.com/interactive-hardware-interfacing/espsdr-demo) by the same author, copied here by the copyright holder). |
+
+Files that carry an `SPDX-License-Identifier` line say the same thing in
+machine-readable form. A file without one is covered by the row it falls
+under in the table.
+
+## How the two fit together
+
+GPL-3.0-or-later code may be used under GPL version 3, so the combination of
+`espsdr.js` with the rest of the project is a single work under **GPLv3**.
+There is no longer a split between incompatible licence versions: the project
+as a whole can be copied, modified and redistributed under the terms in
+`LICENSE`.
+
+"-only" for the author's own files means version 3 and not automatically any
+later version the Free Software Foundation may publish. The copyright holder
+can widen that to "or later" at any time; it cannot be narrowed again for
+copies already released.
+
+## History
+
+Through v1.0.0 (commit `bebb456`, 5 December 2026) the author's files were
+**GPL-2.0-only** while `espsdr.js` was GPL-3.0-or-later, an intentional and
+documented incompatibility that kept the combined work from being
+redistributed. The author's files were relicensed to GPL-3.0-only by the
+copyright holder in the change that introduced this version of the file.
+Copies obtained before that change remain under the terms they were
+published with.
+
+## What is not in this repository
 
 The receiver firmware is ESPARGOS's [ESP-SDR](https://github.com/ESPARGOS/esp-sdr)
-(GPL-3.0) and is not part of this repository.
+(GPL-3.0-or-later). The page talks to it over a serial port; none of its code
+is here apart from the adapted portions of `espsdr.js` noted above.
+[`PROTOCOL.md`](PROTOCOL.md) records which upstream commit the page's protocol
+baseline was taken from. The web fonts are loaded from Google Fonts at run
+time and are not redistributed.
 
-## A deliberate incompatibility
+## For contributors
 
-A core file (`espsdr.js`) is **GPL-3.0-or-later** while the rest of the project
-is **GPL-2.0-only**, and those two are mutually incompatible: GPLv2-only code
-cannot be combined-and-redistributed with code that requires GPLv3. So the
-project **as a whole cannot be redistributed as a combined work** under a single
-GPL version as it stands.
-
-This is intentional at v1.0. The author's aim is a project people can read, run,
-fork and learn from, but that is **not** repackaged and redistributed until it
-is stable, the over-the-air hardware pass is documented, and the licensing is
-reconciled. The straightforward reconciliation later is to relicense the
-author's own parts to **GPL-2.0-or-later** (or GPL-3.0), which lets the combined
-work settle at GPLv3; that is explicitly left as a future step, not done here.
-
-Nothing in this file restricts the rights the GPL grants you over the
-individual files — it only explains why the *combination* is not meant for
-redistribution yet.
+Contributions are accepted under GPL-3.0-only unless a file's header says
+otherwise. Code taken or adapted from another project must name its source
+and licence in the file header and in the table above.

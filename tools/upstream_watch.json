@@ -1,0 +1,17 @@
+{
+  "about": "Pins for tools/upstream_watch.mjs: the upstream commit this project's protocol baseline was taken from, and a SHA-256 of each upstream file that defines the protocol the page relies on. No upstream content is stored.",
+  "repo": "ESPARGOS/esp-sdr",
+  "branch": "main",
+  "commit": "3ab3b65bb62f2d9427ee33c2c3b627427e729294",
+  "pinned": "2026-12-05",
+  "protocol": 6,
+  "protocol_source": "main/common/burst_commands.h",
+  "files": {
+    "docs/protocol.md": "c57c0e6a5af6998722b35768e92a2b10023f25ced034430d115ed5cfc26e8c3d",
+    "docs/firmware-version.md": "ccae17503895c3a72e5e571170d1549ba3f6e0469b38d03ab63f8db370dc2361",
+    "docs/rx-controls.md": "c48d03742d743eb75a77f1baf2f39fb1ed7267454a023df32b581c22621eb67a",
+    "main/common/burst_commands.h": "6aa46d6cd9f1ab37db19bf024d9a9067afdbce7e85462691b7e994c828e1f6ab",
+    "main/common/burst_limits.h": "eaf9dd1652edc1e64e22231862035c7c101a879f09477ed070b76b1ee0d3ff1c",
+    "main/common/burst_capture.h": "eb1e7b2238d0d6fcbe3fee0bb5e838ae3a2408ccebf1a7511b88d8f9857bb84d"
+  }
+}

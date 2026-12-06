@@ -196,7 +196,7 @@ audio demod** (AM/FM/SSB) and **no real-time wideband monitoring** — the
 | `web/js/decode/` | `worker.js` (the Web Worker), `pipeline.js` (registry, imported directly by tests), `dsp.js` (channelizer, FM discriminator), `ble.js`, `ieee802154.js` (O-QPSK/DSSS) with `zigbee.js` + `thread.js`, `ieee80211.js` (Wi-Fi DSSS) with `espnow.js`, `ieee80211g.js` (Wi-Fi OFDM L-SIG), `export.js` (JSON/pcap). |
 | `web/js/ui/` | `recorder.js`, `packets.js` — the Recording and Decoder panels. |
 | `fixtures/` | SigMF captures with expected-packets JSON, run by CI. `ble_adv_15db`, `ieee802154_15db`, `wifi_15db` and `wifiofdm_12db` are synthetic (`tools/synth_*.py`); real recordings join as the hardware pass makes them. |
-| `tools/` | `synth_ble.py`, `synth_802154.py`, `synth_80211b.py`, `synth_80211g.py` — independent numpy generators of the synthetic fixtures (own modulators, so they cross-check the JS decoders). |
+| `tools/` | `synth_ble.py`, `synth_802154.py`, `synth_80211b.py`, `synth_80211g.py` — independent numpy generators of the synthetic fixtures (own modulators, so they cross-check the JS decoders). `hw_baseline.py <port>` replays the frozen protocol baseline against a real board; `upstream_watch.mjs` reports when upstream ESP-SDR changes the files that baseline came from (`PROTOCOL.md`). |
 | `tests/` | Node tests run by `.github/workflows/check.yml` on every push. |
 
 ## Checks
@@ -204,6 +204,7 @@ audio demod** (AM/FM/SSB) and **no real-time wideband monitoring** — the
 | check | runs |
 |---|---|
 | page | `node tests/check_imports.mjs` — every module parses, every relative import exists, every `$('#id')` is in `index.html` |
+| protocol baseline | `node tests/protocol_baseline_test.mjs` — the serial client sends exactly the frozen baseline's commands, in order, and reads the protocol version and firmware build |
 | simulator | `node tests/sim_test.mjs` — S3 identity, rates, burst size, filter, clipping vs AGC |
 | radio | `node tests/radio_send_test.mjs` — console send box, the board-I/O lock, cache invalidation |
 | diag | `node tests/diag_test.mjs` — the diagnostics collector against a fake board: all queries asked, ERR replies kept as data, simulator path skips commands |
@@ -229,16 +230,12 @@ python3 -m http.server 8000 -d web
 
 ## License
 
-**GPL-2.0-only** — see [`LICENSE`](LICENSE) and [`LICENSES.md`](LICENSES.md).
+**GPL-3.0-only** — see [`LICENSE`](LICENSE) and [`LICENSES.md`](LICENSES.md).
 Copyright © 2026 LC Linkous.
 
 One core file, [`web/js/device/espsdr.js`](web/js/device/espsdr.js) (the serial
 client the whole app talks to the board through), is **GPL-3.0-or-later**: it is
-adapted from ESPARGOS/esp-web-sdr. Because a core component is GPL-3.0-or-later
-while the rest is GPL-2.0-only, the project **as a whole is not cleanly
-redistributable under a single GPL version** (GPLv2-only and GPLv3 are
-mutually incompatible). That is intentional for now: this is a v1.0 you are
-welcome to read, run, fork and learn from, but it is not meant to be
-redistributed as a combined binary/package until the licensing is reconciled
-(e.g. relicensing the author's parts to GPL-2.0-or-later) and the hardware pass
-is documented. `LICENSES.md` has the details.
+adapted from ESPARGOS/esp-web-sdr and keeps the licence it arrived with. Both
+are GPL version 3, so the project as a whole is one work under GPLv3 and can be
+redistributed under those terms. (Through v1.0.0 the author's files were
+GPL-2.0-only; `LICENSES.md` has the history.)
