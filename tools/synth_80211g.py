@@ -5,9 +5,10 @@ correct decoder must reproduce (rate, length, airtime).
 
     python3 tools/synth_80211g.py --out fixtures/wifiofdm_12db --snr 12 --bursts 60 --seed 5
 
-Only the preamble + L-SIG are modulated (the ~20 µs a decoder needs for
-airtime-by-rate); the payload is left as noise, since this tool decodes the
-header, not OFDM data. Independent of the JS decoder: its own STF/LTF, Barker-
+The preamble and L-SIG are modulated properly; the payload is random QPSK
+OFDM symbols for exactly the airtime the header announces (cut off by the end
+of the burst), because the decoder checks a header against how long the frame
+is really on the air. Independent of the JS decoder: its own STF/LTF, Barker-
 free OFDM modulator (numpy IFFT), convolutional encoder and interleaver — so
 decoding it in CI cross-checks both. Captured at 20 MS/s, channel centred (the
 802.11 DC subcarrier is null, so a centre-tuned capture loses nothing).
@@ -56,7 +57,9 @@ def signal_bits(rate, length):
 
 
 def conv_encode(bits):
-    G0, G1 = 0o133, 0o171
+    # Generators 133 and 171 (octal) are written with the newest bit as the MSB.
+    # This register keeps the newest bit as the LSB, so the masks are reversed.
+    G0, G1 = 0o155, 0o117
     st, out = 0, []
     for b in bits:
         st = ((st << 1) | b) & 0x7F
@@ -107,19 +110,33 @@ def frame(rate, length):
     return np.concatenate([stf_time(), ltf_time(), ofdm_symbol(f)])  # 400 samples
 
 
+def payload(rng, rate, length):
+    """Random QPSK data symbols for the frame's data airtime."""
+    nsym = (airtime_us(rate, length) - 20) // 4
+    out = []
+    for _ in range(nsym):
+        f = np.zeros(NFFT, complex)
+        for m in range(-26, 27):
+            if m != 0:
+                f[sc2bin(m)] = (rng.choice([-1, 1]) + 1j * rng.choice([-1, 1])) / np.sqrt(2)
+        out.append(ofdm_symbol(f))
+    return np.concatenate(out) if out else np.zeros(0, complex)
+
+
 def make_burst(rng, snr_db):
     rate = int(rng.choice(RATES))
     length = int(rng.integers(1, 2000))
     ch = int(rng.choice(list(WIFI)))
     center = WIFI[ch]                                        # centre-tuned (DC null)
     wave = frame(rate, length)
+    start = int(rng.integers(600, BURST - 1200))            # the header always fits; long payloads run off the end
+    wave = np.concatenate([wave, payload(rng, rate, length)])[:BURST - start]
     sp = np.mean(np.abs(wave) ** 2)
     amp = 0.3
     scale = amp / np.sqrt(sp)
     snr = 10 ** (snr_db / 10)
     sigma = amp * np.sqrt(FS / (18e6 * snr))                 # in-band (~18 MHz) SNR
     x = (rng.normal(size=BURST) + 1j * rng.normal(size=BURST)) * sigma / np.sqrt(2)
-    start = int(rng.integers(8, BURST - len(wave) - 8))
     cfo = rng.uniform(-60e3, 60e3)
     n = np.arange(len(wave))
     x[start:start + len(wave)] += scale * wave * np.exp(2j * np.pi * cfo / FS * n)

@@ -19,7 +19,7 @@ import { WIFI5_CHANNELS } from '../decode/ieee80211g.js';
 import { SigmfRecorder } from '../record/sigmf.js';
 import { receives, supports5GHz, rangeText } from '../device/ranges.js';
 
-export const SELFTEST_FORMAT = 2;      // 2: the sweep decodes as it goes and ranks channels by activity, not by peak
+export const SELFTEST_FORMAT = 3;      // 2: the sweep decodes as it goes and ranks channels by activity, not by peak. 3: decodable sweep rate on every chip; fixed OFDM decoder
 const IDENTITY_COMMANDS = ['INFO', 'CAPS', 'VERSION?', 'LIMITS?', 'GAIN?'];
 const REFERENCE_24 = [{ ch: 1, mhz: 2412 }, { ch: 6, mhz: 2437 }, { ch: 11, mhz: 2462 }];
 const SWEEP_RATE = 20e6;                 // one 20 MHz channel per capture, as the OFDM decoder wants it
@@ -123,7 +123,10 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
   // receive at 5 GHz still returns captures. Passing here means: every
   // capture came back, on time, and the levels were recorded for comparison.
   steps.sweep = { rate: SWEEP_RATE, bits: 8, capturesPerChannel: opt.sweepCaptures, channels: [] };
-  const sweepRate = rates.includes(SWEEP_RATE) ? SWEEP_RATE : rates.reduce((a, b) => Math.abs(b - SWEEP_RATE) < Math.abs(a - SWEEP_RATE) ? b : a);
+  // The OFDM decoder needs a capture rate that is a whole multiple of 20 MS/s: 20 where the chip has it (C5),
+  // else 40 (C3, S3: their 16 MS/s cannot be decoded, which made this step meaningless on the first runs).
+  const sweepRate = rates.find(r => r % SWEEP_RATE === 0) ?? rates.reduce((a, b) => Math.abs(b - SWEEP_RATE) < Math.abs(a - SWEEP_RATE) ? b : a);
+  steps.sweep.decodable = sweepRate % SWEEP_RATE === 0;
   steps.sweep.rate = sweepRate;
   const plan = [...REFERENCE_24.map(c => ({ ...c, band: '2.4' })), ...WIFI5_CHANNELS.map(c => ({ ch: c.ch, mhz: c.mhz, band: '5' }))];
   for (const c of plan) {

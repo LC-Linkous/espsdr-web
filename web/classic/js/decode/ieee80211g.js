@@ -62,8 +62,9 @@ const LTF = [1,1,-1,-1,1,1,-1,1,-1,1,1,1,1,1,1,-1,-1,1,1,-1,1,-1,1,1,1,1,0,
              1,-1,-1,1,1,-1,1,-1,1,-1,-1,-1,-1,-1,1,1,-1,-1,1,-1,1,-1,1,1,1,1];
 const ltfAt = m => LTF[m + 26];
 
-// ---- conv code K=7, g0=0o133, g1=0o171 ----
-const G0 = 0o133, G1 = 0o171;
+// ---- conv code K=7, generators 133 and 171 (octal), written for a register whose newest bit is the LSB ----
+// (the one fix made to this backup: unreversed masks decoded every real frame to nonsense)
+const G0 = 0o155, G1 = 0o117;
 const par = v => { v ^= v >> 4; v ^= v >> 2; v ^= v >> 1; return v & 1; };
 function viterbi(soft, n) {         // soft: 2n reals in ±1 scale (+ ⇒ coded bit 1)
   const NST = 64, INF = 1e9;

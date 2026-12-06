@@ -2,6 +2,36 @@
 
 ## [Unreleased] — task-first layout
 
+### Wi-Fi OFDM decoder: it had never decoded a real frame
+
+- **The convolutional code was wrong.** The generators 133/171 (octal) were
+  used unreversed in a shift register that keeps the newest bit as the least
+  significant one. The generator of the test fixture
+  (`tools/synth_80211g.py`) had the same mistake, so the tests agreed with
+  each other. Every header decoded from real hardware before this change
+  (including the 5 GHz "frames" reported on 6 December) was nonsense that
+  happened to pass one parity bit. Found from a recording made by the
+  self-test on an ESP32-C5; confirmed against the worked SIGNAL-field example
+  in the 802.11 standard, which the corrected encoder reproduces bit for bit.
+- **Headers are now checked against the air.** A header is accepted only if
+  the airtime it announces matches how long the signal was measured to last
+  (within 8 µs, or at least as long when the capture ends first), and the
+  reserved bit is zero. The old "BPSK confidence" gate is gone: it rejected
+  good frames and passed bad ones.
+- **Every frame in a capture is decoded**, not only the first: a capture
+  often holds a data frame and its ACK.
+- Level and SNR are measured over the whole frame, which ends the negative
+  SNR values.
+- On the C5 recording (channel 36, 50 captures): 36 frames, all with
+  matching airtime, where the old decoder reported 4 wrong ones.
+- The fixture `fixtures/wifiofdm_12db` is regenerated with the right code and
+  with payloads of the announced length. `web/classic/` gets the two
+  corrected constants and nothing else.
+- Self-test format 3: the sweep uses a capture rate the decoder can use on
+  every chip (40 MS/s on the C3 and S3, where it had run at 16 MS/s and so
+  could not have found a frame).
+- Hardware log: the three format-2 self-test results of 6 December.
+
 ### Self-test: pick the active channel, not the tallest peak
 
 - The 5 GHz sweep now decodes OFDM headers on every capture as it passes

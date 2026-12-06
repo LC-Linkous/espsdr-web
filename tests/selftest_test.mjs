@@ -50,7 +50,7 @@ const quick = { secondsPerRate: 0.05, sweepCaptures: 2, decodeSeconds: 0.4, keep
   const sweep = report.steps.sweep.channels;
   assert.equal(sweep.length, 3 + WIFI5_CHANNELS.length); assert.ok(sweep.every(c => c.ok === 2 && c.errors === 0 && c.frames === 0));
   assert.equal(sweep.find(c => c.mhz === 5220).inMeasuredRange, false); assert.equal(sweep[0].inMeasuredRange, true);
-  assert.equal(report.steps.sweep.busiest5, 44, 'the channel with the strongest signal'); assert.equal(report.steps.sweep.rate, 20e6);
+  assert.equal(report.steps.sweep.busiest5, 44, 'the channel with the strongest signal'); assert.equal(report.steps.sweep.rate, 20e6); assert.equal(report.steps.sweep.decodable, true);
   assert.equal(report.steps.decode5.ch, 44); assert.equal(report.steps.decode5.frames, 0); assert.ok(report.steps.decode5.captures > 0);
   assert.ok(recording && recording.name === 'espsdr-selftest-5ghz-ch44-xiao-esp32-s3.sigmf' && recording.bytes.length > 32760);
   assert.equal(report.steps.interrupt.ok, true); assert.equal(report.steps.interrupt.captureInFlight, 'INTERRUPTED'); assert.equal(report.steps.interrupt.captureAfter, true);

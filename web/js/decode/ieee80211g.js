@@ -73,7 +73,7 @@ export function mergeWide(packets) {
   return out;
 }
 const NFFT = 64, CP = 16;
-const DET_MIN = 0.5, CONF_MIN = 0.85;   // detection / BPSK-confidence gates
+const DET_MIN = 0.5;                    // preamble-detection gate
 
 // ---- complex helpers ([re, im]) ----
 const cmul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
@@ -100,8 +100,17 @@ const LTF = [1,1,-1,-1,1,1,-1,1,-1,1,1,1,1,1,1,-1,-1,1,1,-1,1,-1,1,1,1,1,0,
              1,-1,-1,1,1,-1,1,-1,1,-1,-1,-1,-1,-1,1,1,-1,-1,1,-1,1,-1,1,1,1,1];
 const ltfAt = m => LTF[m + 26];
 
-// ---- conv code K=7, g0=0o133, g1=0o171 ----
-const G0 = 0o133, G1 = 0o171;
+// ---- conv code K=7, generators 133 and 171 (octal) ----
+// The standard writes the generators with the newest input bit as the MOST
+// significant bit: A = x[n]+x[n-2]+x[n-3]+x[n-5]+x[n-6]. The shift register
+// below keeps the newest bit as the LEAST significant one, so the masks are
+// the generators read backwards: 133 -> 155, 171 -> 117. (Until December 2026
+// this file used 133/171 unreversed, and so did the generator of the test
+// fixture, so the tests agreed with each other and every real frame decoded
+// to nonsense. A recording from an ESP32-C5 on channel 36 showed it: with the
+// masks fixed, 35 of 43 real frames decode to a length that matches how long
+// the frame was measured to be on the air; before, none did.)
+const G0 = 0o155, G1 = 0o117;
 const par = v => { v ^= v >> 4; v ^= v >> 2; v ^= v >> 1; return v & 1; };
 function viterbi(soft, n) {         // soft: 2n reals in ±1 scale (+ ⇒ coded bit 1)
   const NST = 64, INF = 1e9;
@@ -134,7 +143,7 @@ function parseSignal(s) {
   const rate = RATE_BITS[`${s[0]}${s[1]}${s[2]}${s[3]}`] || null;
   let length = 0; for (let i = 0; i < 12; i++) length |= s[5 + i] << i;
   let p = 0; for (let i = 0; i < 17; i++) p ^= s[i];
-  return { rate, length, parityOk: p === s[17] };
+  return { rate, length, parityOk: p === s[17], reservedOk: s[4] === 0 };
 }
 
 /** OFDM airtime (µs): 16 µs preamble + 4 µs L-SIG + data symbols. */
@@ -242,6 +251,41 @@ const ALL_CHANNELS = [...WIFI_CHANNELS, ...WIFI5_CHANNELS];
  * @param {{iq:Float32Array, rateHz:number, centerHz:number, t:number}} frame
  * @param {import('./pipeline.js').DecodeContext} [ctx]
  */
+/**
+ * Stretches of one channel where something is on the air: runs of 1 µs blocks
+ * about 5 dB over the noise, bridged over gaps up to 4 µs, at least
+ * 24 µs long (a preamble plus one symbol). Positions in samples at 20 MS/s.
+ * Returns { runs: [{ start, len, toEnd, pow }], floor }.
+ */
+export function energyRuns(I, Q) {
+  const B = 20, nb = Math.floor(I.length / B), blk = new Float64Array(nb);
+  for (let b = 0; b < nb; b++) { let e = 0; for (let k = b * B; k < b * B + B; k++) e += I[k] * I[k] + Q[k] * Q[k]; blk[b] = e / B; }
+  // Quiet level: the 5th percentile block, so a frame may fill nearly the whole capture. A 1 µs block of plain
+  // noise at that percentile is about two thirds of the mean, so 5x it is roughly 5 dB over the mean noise.
+  const floor = Math.max(Float64Array.from(blk).sort()[Math.floor(nb * 0.05)] || 0, 1e-12), thr = 5 * floor, runs = [];
+  const close = (s, e, toEnd) => { if (e - s + 1 >= 24) { let p = 0; for (let b = s; b <= e; b++) p += blk[b]; runs.push({ start: s * B, len: (e - s + 1) * B, toEnd, pow: p / (e - s + 1) }); } };
+  let st = -1, gap = 0;
+  for (let b = 0; b < nb; b++) {
+    if (blk[b] > thr) { if (st < 0) st = b; gap = 0; }
+    else if (st >= 0 && ++gap > 4) { close(st, b - gap, false); st = -1; }
+  }
+  if (st >= 0) close(st, nb - 1 - gap, gap === 0 || nb - 1 - gap >= nb - 3);
+  return { runs, floor };
+}
+
+/**
+ * Does a decoded header's airtime agree with how long the signal was really
+ * there? This is the check that makes a header believable: the SIGNAL field
+ * has one parity bit, so half of all garbage passes it, but garbage does not
+ * also predict the length of the burst it sits on to within two symbols.
+ * A run cut off by the end of the capture only has to be no longer than the
+ * airtime.
+ */
+export function durationAgrees(airUs, run) {
+  const runUs = run.len / 20;
+  return run.toEnd ? airUs >= runUs - 8 : Math.abs(airUs - runUs) <= 8;
+}
+
 export function decodeWifiOfdm(frame, ctx, _opts = {}) {
   const { iq, rateHz, centerHz, t } = frame;
   const packets = []; let detections = 0, crcFails = 0;
@@ -252,25 +296,32 @@ export function decodeWifiOfdm(frame, ctx, _opts = {}) {
     const off = mhz * 1e6 - centerHz;
     if (Math.abs(off) > rateHz / 2 - 8.5e6) continue;         // 20 MHz channel not inside the span
     const { i, q } = ctx ? ctx.channel(off, OFDM_RATE, cutoff) : (() => { const c = channelize(iq, rateHz, off, OFDM_RATE, cutoff); return { i: c.i, q: c.q }; })();
-    const r = decodeLSig(i, q);
-    if (!r || r.detMetric < DET_MIN) continue;                // nothing that looks like OFDM here
-    detections++;
-    const valid = r.parityOk && r.rate != null && r.length > 0 && r.length < 4096 && r.bpskConf > CONF_MIN;
-    if (!valid) { if (r.rate != null && !r.parityOk) crcFails++; continue; }
-    const air = airtimeUs(r.rate, r.length);
-    const noise = noiseFloorPow(i, q);
-    const s0 = r.detStart, nSamp = Math.min(i.length - s0, 400);   // preamble+L-SIG ≈ 20 µs
-    let p = 0; for (let k = s0; k < s0 + nSamp && k < i.length; k++) p += i[k] * i[k] + q[k] * q[k];
-    const sig = nSamp > 0 ? p / nSamp : 0;
-    packets.push({
-      channel: ch, mhz, type: `OFDM ${r.rate}M`, addr: '—',
-      len: r.length, crcOk: true, truncated: false,
-      rateMbps: r.rate, airtimeUs: air, upper: null, raw: null, start: s0, width: 20,
-      fields: { proto: '802.11a/g', summary: `${r.rate} Mbit/s · ${r.length} B · ${air} µs air` },
-      rssiDbfs: +(10 * Math.log10(Math.max(sig, 1e-12))).toFixed(1),
-      snrDb: +(10 * Math.log10(Math.max(sig - noise, 1e-12) / noise)).toFixed(1),
-      t,
-    });
+    // Every stretch of signal in the capture is tried as a frame of its own:
+    // one capture often holds several (data, then its ACK 16 µs later).
+    const { runs, floor } = energyRuns(i, q);
+    let lastStart = -1e9;
+    for (const run of runs) {
+      if (run.start < 40) continue;                            // already on the air when the capture began: no preamble to find
+      const a = run.start - 400, z = Math.min(i.length, a + 1100);   // 20 µs of quiet before the edge, then preamble + SIGNAL
+      const r = decodeLSig(i.subarray(Math.max(0, a), z), q.subarray(Math.max(0, a), z));
+      if (!r || r.detMetric < DET_MIN) continue;              // nothing that looks like an OFDM preamble here
+      const s0 = Math.max(0, a) + r.detStart;
+      if (Math.abs(s0 - run.start) > 120 || s0 - lastStart < 200) continue;   // the preamble found belongs to another stretch
+      detections++;
+      const air = r.rate != null ? airtimeUs(r.rate, r.length) : null;
+      const valid = r.parityOk && r.reservedOk && r.rate != null && r.length > 0 && durationAgrees(air, run);
+      if (!valid) { crcFails++; continue; }
+      lastStart = s0;
+      packets.push({
+        channel: ch, mhz, type: `OFDM ${r.rate}M`, addr: '—',
+        len: r.length, crcOk: true, truncated: false,
+        rateMbps: r.rate, airtimeUs: air, upper: null, raw: null, start: s0, width: 20,
+        fields: { proto: '802.11a/g', summary: `${r.rate} Mbit/s · ${r.length} B · ${air} µs air` + (run.toEnd ? ' · runs past the end of the capture' : ` · measured ${Math.round(run.len / 20)} µs`) },
+        rssiDbfs: +(10 * Math.log10(Math.max(run.pow, 1e-12))).toFixed(1),
+        snrDb: +(10 * Math.log10(Math.max(run.pow - floor, 1e-12) / floor)).toFixed(1),
+        t,
+      });
+    }
   }
   return { packets: mergeWide(packets), detections, crcFails };
 }
