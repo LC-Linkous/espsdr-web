@@ -1,0 +1,24 @@
+name: Idea or request
+description: Something the page or the firmware should do, or do differently.
+labels: [idea]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What you want to be able to do
+      description: The task, not the button. "See which Zigbee channel my hub is on" is more useful than "add a channel list".
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it belongs
+      options:
+        - The web page
+        - The firmware
+        - Both, or not sure
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything that helps
+      description: Which board you have, what you tried, links.

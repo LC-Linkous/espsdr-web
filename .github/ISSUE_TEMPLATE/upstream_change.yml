@@ -1,0 +1,42 @@
+name: Upstream protocol change
+description: ESP-SDR changed something the page relies on. Record the decision - follow, ignore, or differ on purpose.
+title: "Upstream ESP-SDR: "
+labels: [upstream]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The weekly watch opens an issue titled *Upstream ESP-SDR protocol files changed* by itself when a pinned file moves. Use this form for a change you noticed yourself, or to record the decision for one the watch found. `PROTOCOL.md` ("When upstream changes") has the policy.
+  - type: textarea
+    id: change
+    attributes:
+      label: What changed upstream
+      description: The commit or comparison link, and which command or reply is affected.
+    validations:
+      required: true
+  - type: dropdown
+    id: touches
+    attributes:
+      label: Does it touch a command in the baseline?
+      description: The baseline is fixtures/protocol_baseline.json.
+      options:
+        - "Yes"
+        - "No"
+        - Not sure yet
+    validations:
+      required: true
+  - type: dropdown
+    id: decision
+    attributes:
+      label: Decision
+      options:
+        - Undecided
+        - Follow - change the page, the fixture and PROTOCOL.md, then re-pin
+        - Ignore - it does not affect the page; re-pin
+        - Differ on purpose - keep the baseline behaviour, say so in PROTOCOL.md, re-pin
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why, and what is left to do

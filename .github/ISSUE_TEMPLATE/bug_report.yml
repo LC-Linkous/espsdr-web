@@ -1,0 +1,42 @@
+name: Something went wrong
+description: The page misbehaved, a board would not connect, or a decoder got something wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Two files make most reports answerable without a round of questions. In the **Diagnostics** tab click **Collect diagnostic sample** and download the result. In the **Console** panel set Log to **everything** and click **Download .txt**. Attach whichever you can get.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got. One line is fine if the files tell the rest.
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Source
+      options:
+        - A real board (Connect board)
+        - Simulator
+        - A recording (Open recording…)
+        - Not connected
+    validations:
+      required: true
+  - type: input
+    id: board
+    attributes:
+      label: Board and firmware
+      description: From the Board tab, the Firmware reply and Firmware build lines. Leave empty for the simulator or a recording.
+      placeholder: XIAO ESP32-S3 · S3SDR 6 burst 16380 · revision 3ab3b65
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and operating system
+      placeholder: Chrome 143 on Windows 11
+  - type: textarea
+    id: files
+    attributes:
+      label: Diagnostics file and console log
+      description: Drag the files here, or paste the console text inside a code block.

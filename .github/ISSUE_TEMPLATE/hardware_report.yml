@@ -1,0 +1,54 @@
+name: Hardware test report
+description: You ran the protocol baseline or a bench session on a real board. Report what it showed, so the hardware log can be updated.
+labels: [hardware-report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The baseline run is `python tools/hw_baseline.py <port> --label "<board>, <firmware>"` with the page closed. It prints one line per step and saves a JSON file under `hardware-log/`. Attach that file. `PROTOCOL.md` explains what the baseline is.
+  - type: input
+    id: board
+    attributes:
+      label: Board
+      description: The exact board, and anything attached to it.
+      placeholder: Seeed XIAO ESP32-S3, stock antenna
+    validations:
+      required: true
+  - type: dropdown
+    id: firmware
+    attributes:
+      label: Firmware
+      options:
+        - Stock ESP-SDR (flashed from ESPARGOS's installer)
+        - This project's firmware
+        - Something else (say what in Notes)
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Firmware build
+      description: The VERSION? line from the run, or the Firmware build line on the page's Board tab.
+      placeholder: revision 3ab3b65 · 2026-11-16T12:00:00Z · profile esp32s3
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Matches the protocol baseline
+        - Differs from the protocol baseline (output below)
+        - The script could not talk to the board
+        - Not a baseline run (a bench session on the page; describe below)
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Paste what the script printed.
+      render: text
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes and files
+      description: Drag the hardware-log JSON here. Add anything the output does not show - what was transmitting nearby, cable and hub, what you saw on the page, what you measured and how.
