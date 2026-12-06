@@ -41,6 +41,11 @@ export function boardFacts(radio, session, baseline = PROTOCOL_BASELINE) {
 }
 
 const PIN_STATES = [['Z', 'Float'], ['0', 'Low'], ['1', 'High']];
+// Pins the chip samples at reset to choose its boot mode (Espressif's datasheets
+// call them strapping pins). Driving one is harmless while running, but a level
+// left on it can stop the board booting normally at the next reset. Listed only
+// for the families where this has been checked against the datasheet.
+export const BOOT_PINS = { C3: [2, 8, 9], S3: [0, 3, 45, 46] };
 
 export function initBoard({ session, log }) {
   const ui = { empty: $('#boardEmpty'), facts: $('#boardFacts'), gpio: $('#boardGpio'), pins: $('#gpioPins') };
@@ -52,6 +57,11 @@ export function initBoard({ session, log }) {
     ui.pins.replaceChildren(...pins.map(p => {
       const row = document.createElement('div'); row.className = 'gpiorow'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', `GPIO ${p.pin}`);
       const name = document.createElement('span'); name.textContent = `GPIO ${p.pin}`; row.appendChild(name);
+      if ((BOOT_PINS[radio.family] || []).includes(p.pin)) {
+        row.classList.add('bootpin');
+        row.title = 'Boot-mode pin: the chip reads it at reset. Leave it floating unless you know what is wired to it.';
+        name.textContent += ' · boot';
+      }
       for (const [state, label] of PIN_STATES) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'small';
         b.textContent = label; b.setAttribute('aria-pressed', String(p.state === state));

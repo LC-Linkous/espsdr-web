@@ -70,12 +70,27 @@ class Link:
                 window = (window + self.s.read(256))[-4096:]
                 if want in window:
                     return nonce
-        raise TimeoutError("the board did not echo SYNC: is ESP-SDR firmware on it, and is the port free?")
+        raise TimeoutError("the board did not echo SYNC")
+
+    def sync_any(self):
+        """sync(), and if the board stays silent with DTR released, once more with DTR asserted
+        (what a browser does when it opens the port). Returns the nonce; self.dtr says which worked."""
+        self.dtr = False
+        try:
+            return self.sync()
+        except TimeoutError:
+            try:
+                self.s.dtr = True
+            except OSError:              # a port with no control lines to drive
+                raise TimeoutError("the board did not echo SYNC") from None
+            self.dtr = True
+            time.sleep(0.3)
+            return self.sync()
 
 
 def run(link, fx):
     results, caps, default_bw = [], set(), None
-    nonce = link.sync()
+    nonce = link.sync_any()
     results.append({"id": "sync", "send": "SYNC <nonce>", "ok": True, "reply": "SYNC " + nonce, "why": ""})
     for step in fx["steps"]:
         if step["id"] == "sync":
@@ -172,6 +187,36 @@ def extras(link, fx, captures):
     return out
 
 
+def probe(port, baud):
+    """Say what the port does, without assuming anything works: for each control-line state,
+    send a blank line, SYNC and INFO, and print whatever comes back in two seconds."""
+    import serial
+    from serial.tools import list_ports
+    for p in list_ports.comports():
+        if p.device.upper() == port.upper():
+            print(f"{p.device}: {p.description} | {p.hwid}")
+    # RTS asserted with DTR released is left out on purpose: that combination resets the chip.
+    for dtr, rts in ((False, False), (True, False), (True, True)):
+        s = serial.Serial()
+        s.port, s.baudrate, s.timeout = port, baud, 0.05
+        s.dtr, s.rts = dtr, rts
+        try:
+            s.open()
+        except Exception as e:
+            print(f"DTR={int(dtr)} RTS={int(rts)}: could not open: {e}")
+            continue
+        time.sleep(0.3)
+        boot = s.read(4096)
+        s.write(b"\nSYNC 4242\nINFO\n")
+        end, got = time.monotonic() + 2.0, bytearray()
+        while time.monotonic() < end:
+            got += s.read(4096)
+        s.close()
+        verdict = "answers" if b"SYNC 4242" in got else "silent" if not got else "talks, but not ESP-SDR"
+        print(f"DTR={int(dtr)} RTS={int(rts)}: {verdict}; before sending {len(boot)} bytes {bytes(boot[:80])!r}; after {len(got)} bytes {bytes(got[:160])!r}")
+        time.sleep(0.3)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("port")
@@ -180,8 +225,15 @@ def main():
     ap.add_argument("--label", default="", help='which board and firmware this is, e.g. "XIAO ESP32-S3, stock ESP-SDR"')
     ap.add_argument("--captures", type=int, default=20, help="captures in the timing run after the baseline (default 20, 0 to skip)")
     ap.add_argument("--json", dest="out", help="where to save the result (default: hardware-log/<label>-<time>.json)")
+    ap.add_argument("--probe", action="store_true", help="only report what the port sends back in each control-line state; for a board that will not sync")
     a = ap.parse_args()
     fx = json.loads(pathlib.Path(a.fixture).read_text(encoding="utf-8"))
+    if a.probe:
+        try:
+            probe(a.port, a.baud or fx["serial"]["baud"])
+        except ImportError:
+            sys.exit("pyserial is not installed:  python -m pip install pyserial")
+        return
     try:
         link = Link(a.port, a.baud or fx["serial"]["baud"])
     except ImportError:
@@ -191,7 +243,10 @@ def main():
     try:
         results = run(link, fx)
     except TimeoutError as e:
-        sys.exit(f"FAIL  {e}")
+        sys.exit(f"FAIL  {e}\n"
+                 "      The port opened, but nothing on it speaks ESP-SDR. Most often the board is still in its\n"
+                 "      download mode after flashing: unplug it, plug it back in without touching BOOT, and try again.\n"
+                 f"      To see what the port does say:  python tools/hw_baseline.py {a.port} --probe")
     try:
         extra = extras(link, fx, a.captures)
     except TimeoutError as e:
@@ -208,6 +263,8 @@ def main():
     if c:
         print(f"info  {c['asked']} captures      {c['ok']} ok, {c['crc_mismatch']} CRC mismatch, {c['timeout_or_garbled']} timeout/garbled"
               + (f"; {c['captures_per_second']} per second" if c["captures_per_second"] else ""))
+    if link.dtr:
+        print("note  the board only answered with DTR asserted; recorded as dtr_asserted in the saved file")
     print(f"\n{a.label or a.port}: {verdict} protocol baseline {base['protocol']} @ {base['commit'][:7]}")
     import platform
     try:
@@ -219,7 +276,7 @@ def main():
     slug = re.sub(r"[^a-z0-9]+", "-", a.label.lower()).strip("-") or "board"
     out = pathlib.Path(a.out) if a.out else FIXTURE.parent.parent / "hardware-log" / f"{slug}-{stamp}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"label": a.label, "port": a.port, "baud": link.s.baudrate, "when": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+    out.write_text(json.dumps({"label": a.label, "port": a.port, "baud": link.s.baudrate, "dtr_asserted": link.dtr, "when": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
                                "host": {"os": platform.platform(), "python": platform.python_version(), "pyserial": pyserial},
                                "baseline": base, "passed": not failed, "steps": results, "extra": extra}, indent=2) + "\n", encoding="utf-8")
     print(f"saved {out}")

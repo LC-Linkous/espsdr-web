@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.3.1">
+<link rel="stylesheet" href="css/style.css?v=1.4.1">
 </head>
 <body>
 <div class="wrap">
@@ -24,9 +24,8 @@
     spectrum, waterfall and packet decoding over Web Serial.</p>
   <nav aria-label="Page">
     <button id="themeToggle" class="small" type="button" aria-pressed="false" title="Switch between the dark and light theme">Light theme</button>
-    <a href="https://github.com/LC-Linkous/espsdr-web#scope-and-limits">About &amp; limits</a>
+    <a href="about.html">About &amp; limits</a>
     <a href="https://github.com/LC-Linkous/espsdr-web">Source</a>
-    <a href="https://github.com/LC-Linkous/hackrf-web">hackrf-web</a>
   </nav>
 </header>
 
@@ -144,7 +143,8 @@
     <div class="panes" id="panes" data-layout="1"></div>
       <div class="emptystate" id="emptyState">
         <p class="emptytitle">Nothing to show yet</p>
-        <p>Plug in a board over USB, run the simulator, or open a .sigmf recording.</p>
+        <p>Plug in a board over USB, run the simulator, or open a .sigmf recording.
+          New board? <a href="about.html#setup">Put the firmware on it first</a>.</p>
         <div class="emptyactions">
           <button id="emptyConnect" class="primary">Connect board</button>
           <button id="emptySim">Try simulator</button>
@@ -271,7 +271,7 @@
     <dl id="boardFacts" class="facts" hidden></dl>
     <div id="boardGpio" hidden>
       <h3 class="subhead">GPIO</h3>
-      <p class="hint" style="margin:0 0 8px">Drives spare pins on the board. Float leaves a pin unconnected; check what is wired to a pin before setting it low or high.</p>
+      <p class="hint" style="margin:0 0 8px">Drives spare pins on the board. Float leaves a pin unconnected; check what is wired to a pin before setting it low or high. Pins marked <em>boot</em> are read by the chip at reset to choose its boot mode: a level left on one can stop the board starting normally.</p>
       <div id="gpioPins"></div>
     </div>
   </div>
@@ -339,6 +339,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.3.1"></script>
+<script type="module" src="js/app.js?v=1.4.1"></script>
 </body>
 </html>

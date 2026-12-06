@@ -26,7 +26,11 @@ See [Scope and limits](#scope-and-limits).
    [browser installer](https://espargos.net/espsdr/app/flash.html).
 2. Open the page in Chrome or Edge, click **Connect board**, pick the port
    named *USB JTAG/serial*.
-3. No board? **Try without hardware** runs a simulated S3.
+3. No board? **Try simulator** runs a simulated S3.
+
+The page's own [About page](web/about.html) (linked as *About & limits*)
+carries these steps, the limits and the links for people who never open this
+repository.
 
 ## Boards
 

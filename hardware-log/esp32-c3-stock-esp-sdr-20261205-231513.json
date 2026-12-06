@@ -1,0 +1,121 @@
+{
+  "label": "ESP32-C3, stock ESP-SDR",
+  "port": "COM11",
+  "baud": 2000000,
+  "when": "2026-12-05T23:15:13-0500",
+  "host": {
+    "os": "Windows-10-10.0.19045-SP0",
+    "python": "3.12.7",
+    "pyserial": "3.5"
+  },
+  "baseline": {
+    "protocol": 6,
+    "upstream": "https://github.com/ESPARGOS/esp-sdr",
+    "commit": "3ab3b65bb62f2d9427ee33c2c3b627427e729294",
+    "commit_date": "2026-11-16",
+    "frozen": "2026-12-05"
+  },
+  "passed": true,
+  "steps": [
+    {
+      "id": "sync",
+      "send": "SYNC <nonce>",
+      "ok": true,
+      "reply": "SYNC 1796530512359",
+      "why": ""
+    },
+    {
+      "id": "info",
+      "send": "INFO",
+      "ok": true,
+      "reply": "C3SDR 6 burst 16380",
+      "why": ""
+    },
+    {
+      "id": "caps",
+      "send": "CAPS",
+      "ok": true,
+      "reply": "CAPS VERSION GPIO SPEC SPECN SPECCAPS SPECSTAT DCT UARTBAUD RXLIMITS SERIALLEASE DUALSERIAL TUNEEXT RX40 RX16 LPFANA GAIN HWAGC IQ8",
+      "why": ""
+    },
+    {
+      "id": "limits",
+      "send": "LIMITS?",
+      "ok": true,
+      "reply": "LIMITS {\"gain\":[0,79,1],\"bandwidth\":[14,62,1,0],\"rates\":[80000000,40000000,16000000],\"bits\":[8,10]}",
+      "why": ""
+    },
+    {
+      "id": "gpio",
+      "send": "GPIO?",
+      "ok": true,
+      "reply": "GPIO 0:Z 1:Z 2:Z 3:Z 4:Z 5:Z 6:Z 7:Z 8:Z 9:Z 10:Z",
+      "why": ""
+    },
+    {
+      "id": "version",
+      "send": "VERSION?",
+      "ok": true,
+      "reply": "VERSION {\"revision\":\"3ab3b65bb62f2d9427ee33c2c3b627427e729294\",\"build_date\":\"2026-11-16\",\"build_timestamp\":\"2026-11-16T22:18:08Z\",\"profile\":\"esp32c3\"}",
+      "why": ""
+    },
+    {
+      "id": "freq",
+      "send": "FREQ 2442",
+      "ok": true,
+      "reply": "OK",
+      "why": ""
+    },
+    {
+      "id": "gain",
+      "send": "GAIN HARDWARE",
+      "ok": true,
+      "reply": "OK",
+      "why": ""
+    },
+    {
+      "id": "capture",
+      "send": "CAP16 16380 0",
+      "ok": true,
+      "reply": "DATA 16380 516646cd 211  + 32760 bytes",
+      "why": "",
+      "capture_us": 211
+    },
+    {
+      "id": "bandwidth",
+      "send": "BANDWIDTH 20",
+      "ok": true,
+      "reply": "OK",
+      "why": ""
+    },
+    {
+      "id": "release",
+      "send": "RELEASE",
+      "ok": true,
+      "reply": "OK",
+      "why": ""
+    }
+  ],
+  "extra": {
+    "queries": {
+      "TRANSPORT?": "TRANSPORT USB 0",
+      "RANGE?": "RANGE 100 6000 1",
+      "GAIN?": "GAIN HARDWARE -1 0 79 0"
+    },
+    "captures": {
+      "command": "CAP16 16380 0",
+      "asked": 20,
+      "ok": 20,
+      "crc_mismatch": 0,
+      "timeout_or_garbled": 0,
+      "mean_seconds": 0.05,
+      "captures_per_second": 20.0,
+      "min_seconds": 0.047,
+      "max_seconds": 0.062,
+      "radio_us_min_max": [
+        206,
+        207
+      ]
+    }
+  }
+}

@@ -29,6 +29,7 @@ import { initPackets } from './ui/packets.js';
 import { initDiag } from './ui/diag.js';
 import { $ } from './plot/dom.js';
 import { initConsole } from './ui/console.js';
+import { initTheme } from './ui/theme.js';
 import { initBoard } from './ui/board.js';
 import { initSettings } from './ui/settings.js';
 import { SpectrumView } from './plot/spectrum.js';
@@ -331,21 +332,7 @@ $('#tuneManual').addEventListener('click', () => {
 // ---- theme: dark by default, light on request ----
 // The plots read their colours from the CSS variables on every draw, so they
 // follow the theme at the next capture without being told.
-{
-  const btn = $('#themeToggle'), root = document.documentElement;
-  const show = () => {
-    const light = root.dataset.theme === 'light';
-    btn.textContent = light ? 'Dark theme' : 'Light theme';
-    btn.setAttribute('aria-pressed', String(light));
-  };
-  btn.addEventListener('click', () => {
-    const light = root.dataset.theme !== 'light';
-    if (light) root.dataset.theme = 'light'; else delete root.dataset.theme;
-    try { localStorage.setItem('espsdr-web.theme', light ? 'light' : 'dark'); } catch { /* not remembered, still switches */ }
-    show();
-  });
-  show();
-}
+initTheme($('#themeToggle'));
 
 // ---- the plot area: 1, 2 or 4 windows ----
 // Each window shows one view; the choice and the layout are remembered.

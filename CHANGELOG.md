@@ -30,6 +30,14 @@
 
 ### Page
 
+- **About page** (`web/about.html`, linked as About & limits): what the tool
+  is, how to put ESP-SDR on a board with ESPARGOS's installer, the boards and
+  which have passed the protocol baseline, the limits, the firmware and
+  protocol baseline, links (including hackrf-web) and credits. The header no
+  longer links hackrf-web directly; the empty state links to the setup steps.
+- Board tab: the GPIO buttons are laid out in columns (the S3 exposes 29
+  pins), and boot-mode pins on the C3 and S3 are marked.
+
 The page is reorganised around what the visitor wants to do; no decoder, DSP
 or protocol code changed.
 

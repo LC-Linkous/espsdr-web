@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About espsdr-web: setup, boards and limits</title>
+<meta name="description" content="What espsdr-web is, how to put ESP-SDR firmware on a board, which boards are tested, and what a burst-capture SDR can and cannot do.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<script>
+  // Apply the remembered theme before the stylesheet paints.
+  try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
+</script>
+<link rel="stylesheet" href="css/style.css?v=1.4.1">
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1><a class="plainlink" href="./">espsdr-web</a></h1>
+  <p class="tag">About the tool: setup, boards and limits.</p>
+  <nav aria-label="Page">
+    <button id="themeToggle" class="small" type="button" aria-pressed="false" title="Switch between the dark and light theme">Light theme</button>
+    <a href="./">Back to the tool</a>
+    <a href="https://github.com/LC-Linkous/espsdr-web">Source</a>
+  </nav>
+</header>
+
+<main class="about">
+
+<nav class="toc" aria-label="On this page">
+  <a href="#what">What this is</a>
+  <a href="#setup">Set up a board</a>
+  <a href="#boards">Boards</a>
+  <a href="#limits">Limits</a>
+  <a href="#firmware">Firmware and protocol</a>
+  <a href="#links">Links</a>
+  <a href="#credits">Credits and licence</a>
+</nav>
+
+<section class="panel" id="what">
+  <h2>What this is</h2>
+  <p>espsdr-web turns an ordinary ESP32 board into a small receive-only radio bench in a browser tab. The board runs
+    <a href="https://github.com/ESPARGOS/esp-sdr">ESP-SDR</a> firmware, which captures raw I/Q samples from the chip's own
+    Wi-Fi/Bluetooth receiver; this page talks to it over USB with Web Serial and shows what it hears.</p>
+  <ul>
+    <li><strong>Views:</strong> spectrum and waterfall, channel occupancy, time domain and I/Q scatter, in one, two or four windows.</li>
+    <li><strong>Decoders:</strong> BLE advertising, 802.15.4 with Zigbee and Thread, Wi-Fi 802.11b with ESP-NOW, and 802.11a/g airtime.</li>
+    <li><strong>Recording:</strong> SigMF archives that replay in the page and open in GNU Radio and inspectrum; packets export as JSON or pcap for Wireshark.</li>
+    <li><strong>Console:</strong> every command and reply, a box to type firmware commands, and pause, interrupt and reset for a stuck link.</li>
+  </ul>
+  <p>Nothing is installed, and the samples never leave the tab. The page is static files; the only outside request it makes is for its web fonts.</p>
+</section>
+
+<section class="panel" id="setup">
+  <h2>Set up a board</h2>
+  <ol class="setupsteps">
+    <li><strong>Put the firmware on it.</strong> Open ESPARGOS's
+      <a href="https://espargos.net/espsdr/app/flash.html">browser firmware installer</a> in Chrome or Edge, connect to the board,
+      choose the profile for your chip and the newest build, and install. If the installer cannot connect, hold the board's
+      BOOT button while connecting. <strong>Installing replaces whatever firmware is on the board.</strong></li>
+    <li><strong>Close the installer tab</strong> so the serial port is free, then press the board's reset button or unplug and replug it.
+      A board that was held in its download mode to flash it, which is usual when replacing CircuitPython or another firmware that
+      owns the USB port, stays silent until it is reset; it can take a second try.</li>
+    <li><strong>Open <a href="./">the tool</a></strong> in Chrome or Edge on a laptop or desktop, click <em>Connect board</em>,
+      and pick the port named <em>USB JTAG/serial</em> (on Windows it may show as <em>USB Serial Device</em>).</li>
+    <li><strong>Pick what to look at:</strong> <em>Scan 2.4 GHz</em>, or one of the <em>Decode</em> presets.</li>
+  </ol>
+  <p>No board? <em>Try simulator</em> runs a simulated ESP32-S3, and <em>Open recording…</em> plays a <code>.sigmf</code> file through
+    the same views and decoders. Both work in any modern browser; only a real board needs Web Serial.</p>
+  <p class="hint">The installer is ESPARGOS's own and flashes their unmodified firmware. This page does not flash anything.</p>
+</section>
+
+<section class="panel" id="boards">
+  <h2>Boards</h2>
+  <p>Any chip that speaks the ESP-SDR burst protocol connects. Every capture is 16,380 I/Q samples; the sample rate sets how much
+    time and bandwidth that covers. The page fills its Span and Analog filter menus from what the board reports.</p>
+  <div class="tablewrap">
+    <table class="facts-table">
+      <thead><tr><th>Board</th><th>Burst rates (MS/s)</th><th>Longest capture</th><th>Checked against the protocol baseline</th></tr></thead>
+      <tbody>
+        <tr><td>ESP32-S3 (XIAO ESP32-S3)</td><td>80, 40, 16</td><td>1.02 ms at 16 MS/s</td><td>5 December 2026, stock ESP-SDR build of 16 November 2026: all steps matched</td></tr>
+        <tr><td>ESP32-C5 (XIAO ESP32-C5)</td><td>80, 40, 20, 10, 8, 4</td><td>4.10 ms at 4 MS/s; also tunes 5 GHz</td><td>Not yet run</td></tr>
+        <tr><td>ESP32-C3 (XIAO ESP32-C3)</td><td>80, 40, 16</td><td>1.02 ms at 16 MS/s</td><td>5 December 2026, stock ESP-SDR build of 16 November 2026: all steps matched</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="hint">"Checked" means the board answered every command the page relies on, in the form the page expects. The runs are kept in the repository's
+    <a href="https://github.com/LC-Linkous/espsdr-web/tree/main/hardware-log">hardware log</a>. It is a wire-level check, not a statement about radio performance.</p>
+</section>
+
+<section class="panel" id="limits">
+  <h2>Limits</h2>
+  <p>These come from how the hardware captures, so they are not a to-do list.</p>
+  <ul>
+    <li><strong>It samples the air; it does not hear everything.</strong> A capture is a window of about a millisecond, followed by a much longer
+      gap while the samples travel to the computer. The <em>% duty</em> readout shows the share of time the radio was listening: a fraction of a percent.</li>
+    <li><strong>Receive-only.</strong> The page never transmits.</li>
+    <li><strong>No continuous audio and no real-time wideband monitoring.</strong> AM, FM and SSB demodulation need an unbroken stream.</li>
+    <li><strong>Decoders report what they could prove.</strong> A frame cut off by the end of the window is marked truncated, a failed checksum is never
+      shown as a valid packet, and the counters keep the totals of detections, valid packets and failures.</li>
+    <li><strong>Encrypted traffic decodes to headers.</strong> Most Zigbee and Thread payloads are encrypted; you get addresses and header fields.</li>
+    <li><strong>OFDM Wi-Fi is read at the header.</strong> The 802.11a/g decoder recovers rate, length and airtime, not the payload.</li>
+    <li><strong>Levels are uncalibrated.</strong> Readings are dBFS until you set a one-point calibration in the Advanced tab; gain steps are table entries, not dB.</li>
+    <li><strong>Tuning is best near 2.4 GHz.</strong> The firmware accepts 100 to 6000 MHz, but the synthesiser only locks near the chip's own bands (2.4 GHz, and 5 GHz on the C5).</li>
+  </ul>
+</section>
+
+<section class="panel" id="firmware">
+  <h2>Firmware and protocol</h2>
+  <p>The firmware is ESPARGOS's, not part of this project. The page is written and tested against one fixed version of its serial protocol:
+    <strong>ESP-SDR burst protocol 6</strong>, as of upstream commit
+    <a href="https://github.com/ESPARGOS/esp-sdr/commit/3ab3b65bb62f2d9427ee33c2c3b627427e729294"><code>3ab3b65</code></a> (16 November 2026).</p>
+  <ul>
+    <li>The <em>Board</em> tab shows the protocol number and firmware build your board reports, and says so if they differ from what the page is tested against.</li>
+    <li><a href="https://github.com/LC-Linkous/espsdr-web/blob/main/PROTOCOL.md">PROTOCOL.md</a> lists every command the page relies on and what happens when upstream changes one.</li>
+    <li>A weekly check compares upstream's protocol files with the pinned versions and opens an issue if they move. Nothing updates by itself.</li>
+  </ul>
+</section>
+
+<section class="panel" id="links">
+  <h2>Links</h2>
+  <div class="linkgrid">
+    <div>
+      <h3 class="subhead">ESP-SDR, by ESPARGOS</h3>
+      <ul>
+        <li><a href="https://espargos.net/espsdr/app/flash.html">Browser firmware installer</a>: puts ESP-SDR on a board.</li>
+        <li><a href="https://espargos.net/espsdr/">Project overview</a></li>
+        <li><a href="https://espargos.net/espsdr/app/">ESPARGOS's own browser viewer</a>: useful as a second opinion when a board will not connect here.</li>
+        <li><a href="https://github.com/ESPARGOS/esp-sdr">Firmware source</a>, including
+          <a href="https://github.com/ESPARGOS/esp-sdr/blob/main/docs/how-it-works.md">how the capture works</a> and the
+          <a href="https://github.com/ESPARGOS/esp-sdr/blob/main/docs/protocol.md">full protocol reference</a>.</li>
+        <li><a href="https://github.com/z2labs/esp-sdr-bridge">esp-sdr-bridge</a>, by z2labs: continuous narrowband I/Q from an ESP32-S3 over USB
+          for desktop SDR software such as SDR++ and SDR#. A different mode from the burst captures this page uses, served by the same firmware.</li>
+      </ul>
+    </div>
+    <div>
+      <h3 class="subhead">This project</h3>
+      <ul>
+        <li><a href="https://github.com/LC-Linkous/espsdr-web">Source on GitHub</a></li>
+        <li><a href="https://github.com/LC-Linkous/espsdr-web/issues/new/choose">Report a problem, a hardware result or an idea</a></li>
+        <li><a href="https://github.com/LC-Linkous/espsdr-web/blob/main/CHANGELOG.md">Changelog</a></li>
+        <li><a href="classic/">The earlier layout of this page</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3 class="subhead">Related tools by the same author</h3>
+      <ul>
+        <li><a href="https://lc-linkous.github.io/hackrf-web/">hackrf-web</a>: a browser bench page for the HackRF One, with live spectrum, waterfall, I/Q and SigMF recording
+          (<a href="https://github.com/LC-Linkous/hackrf-web">source</a>).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="credits">
+  <h2>Credits and licence</h2>
+  <p>ESP-SDR, the firmware and the discovery that makes it possible, is the work of <a href="https://espargos.net/espsdr/">ESPARGOS</a>
+    and is licensed GPL-3.0-or-later. This page's serial client (<code>web/js/device/espsdr.js</code>) is adapted from their browser viewer and keeps that licence.</p>
+  <p>Everything else is © 2026 LC Linkous, licensed <strong>GPL-3.0-only</strong>. The repository's
+    <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/LICENSES.md">LICENSES.md</a> has the details and the history.</p>
+</section>
+
+</main>
+
+<footer>
+  espsdr-web · <a href="./">Back to the tool</a> · <a href="https://github.com/LC-Linkous/espsdr-web">Source</a>
+</footer>
+
+</div>
+<script type="module">
+  import { initTheme } from './js/ui/theme.js';
+  initTheme(document.getElementById('themeToggle'));
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 // The Settings tab's file handling and the Board tab's fact list, both pure.
 //   node tests/settings_board_test.mjs
 import { sanitize, buildFile, parseFile, SETTING_IDS } from '../web/js/ui/settings.js';
-import { boardFacts } from '../web/js/ui/board.js';
+import { boardFacts, BOOT_PINS } from '../web/js/ui/board.js';
 import assert from 'node:assert/strict';
 
 // ---- settings: only known ids with the right type survive ----
@@ -45,4 +45,8 @@ assert.match(Object.fromEntries(boardFacts({ ...built, protocol: 7 }, live, 6)).
 assert.match(Object.fromEntries(boardFacts({ ...built, protocol: 5 }, live, 6)).Protocol, /older than the page/);
 const replay = boardFacts({ identity: 'SigMF demo', deviceName: 'Replaying demo' }, { connected: true, simulated: true, replay: true });
 assert.deepEqual(replay, [['Source', 'Recording'], ['Device', 'Replaying demo'], ['Firmware reply', 'SigMF demo']]);
+// Boot-mode pins are flagged only for families checked against the datasheet, and every flagged pin is one the boards really expose.
+const exposed = { C3: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], S3: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 38, 39, 40, 41, 42, 45, 46, 47, 48] };   // GPIO? replies in hardware-log/, 2026-12-05
+for (const [family, pins] of Object.entries(BOOT_PINS)) for (const pin of pins) assert.ok(exposed[family].includes(pin), `${family} GPIO ${pin}`);
+assert.deepEqual(Object.keys(BOOT_PINS).sort(), ['C3', 'S3']);
 console.log('settings + board ok: file sanitised and round-tripped, board facts for board and recording');
