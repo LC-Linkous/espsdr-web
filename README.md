@@ -192,7 +192,7 @@ them there.
   captures, alongside browser and session details; *Download JSON* saves it to
   attach to a bug report. Changes nothing on the board.
 - **Data-rate readouts**: `bursts / s` is the real capture cadence (link-bound
-  — ~6/s on hardware at 8-bit), and `% duty` is the share of wall-clock time
+  — 15 to 19/s measured on an ESP32-C5 at 8-bit), and `% duty` is the share of wall-clock time
   spent listening (a fraction of a percent: one short window per burst, the
   link busy shipping it the rest of the time). The simulator paces itself to
   the same serial-transfer time, so these read like hardware rather than

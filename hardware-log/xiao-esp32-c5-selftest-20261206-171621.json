@@ -1,0 +1,790 @@
+{
+ "tool": "espsdr-web",
+ "kind": "self-test",
+ "format": 1,
+ "version": "1.0.0",
+ "generated": "2026-12-06T17:16:21.481Z",
+ "label": null,
+ "page": "https://lc-linkous.github.io/espsdr-web/",
+ "browser": {
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+  "hardwareConcurrency": 8
+ },
+ "board": {
+  "device": "ESP32-C5",
+  "family": "C5",
+  "protocol": 6,
+  "build": {
+   "revision": "3ab3b65bb62f2d9427ee33c2c3b627427e729294",
+   "build_date": "2026-11-16",
+   "build_timestamp": "2026-11-16T22:19:05Z",
+   "profile": "esp32c5"
+  },
+  "caps": [
+   "VERSION",
+   "GPIO",
+   "SPEC",
+   "SPECN",
+   "SPECCAPS",
+   "SPECSTAT",
+   "DCT",
+   "UARTBAUD",
+   "RXLIMITS",
+   "GAIN",
+   "HWAGC",
+   "IQ8",
+   "SERIALLEASE",
+   "TUNEEXT",
+   "LPF",
+   "LPF12",
+   "ALPF",
+   "DUALSERIAL"
+  ],
+  "rates": [
+   80000000,
+   40000000,
+   20000000,
+   10000000,
+   8000000,
+   4000000
+  ],
+  "simulated": false,
+  "supports5GHz": true,
+  "measuredRange": "2200 to 2650 MHz and 5180 to 5800 MHz"
+ },
+ "expected": {
+  "apChannel": null,
+  "apWidthMHz": null
+ },
+ "settings": {
+  "frequency": 2482,
+  "rate": 4000000,
+  "bandwidth": "auto",
+  "bits": 8,
+  "fft": 2048,
+  "window": "hann",
+  "iqCorrect": false,
+  "gainMode": "HARDWARE",
+  "gain": 40
+ },
+ "steps": {
+  "identity": [
+   {
+    "cmd": "INFO",
+    "ms": 190.8,
+    "lines": [
+     "C5SDR 6 burst 16380"
+    ]
+   },
+   {
+    "cmd": "CAPS",
+    "ms": 167,
+    "lines": [
+     "CAPS VERSION GPIO SPEC SPECN SPECCAPS SPECSTAT DCT UARTBAUD RXLIMITS GAIN HWAGC IQ8 SERIALLEASE TUNEEXT LPF LPF12 ALPF DUALSERIAL"
+    ]
+   },
+   {
+    "cmd": "VERSION?",
+    "ms": 156.1,
+    "lines": [
+     "VERSION {\"revision\":\"3ab3b65bb62f2d9427ee33c2c3b627427e729294\",\"build_date\":\"2026-11-16\",\"build_timestamp\":\"2026-11-16T22:19:05Z\",\"profile\":\"esp32c5\"}"
+    ]
+   },
+   {
+    "cmd": "LIMITS?",
+    "ms": 155.7,
+    "lines": [
+     "LIMITS {\"gain\":[0,80,1],\"bandwidth\":[11,48,1,0],\"rates\":[80000000,40000000,20000000,10000000,8000000,4000000],\"bits\":[8,10]}"
+    ]
+   },
+   {
+    "cmd": "GAIN?",
+    "ms": 156.7,
+    "lines": [
+     "GAIN HARDWARE -1 0 80 0"
+    ]
+   }
+  ],
+  "rates": [
+   {
+    "rate": 4000000,
+    "bits": 8,
+    "captures": 53,
+    "errors": 0,
+    "retries": 0,
+    "seconds": 3,
+    "perSecond": 17.7,
+    "medianMs": {
+     "setup": 0,
+     "wait": 8.2,
+     "read": 45.4,
+     "dsp": 4.2,
+     "total": 57.6
+    },
+    "medianCaptureUs": 4125,
+    "bytesPerCapture": 32760
+   },
+   {
+    "rate": 8000000,
+    "bits": 8,
+    "captures": 55,
+    "errors": 0,
+    "retries": 0,
+    "seconds": 3,
+    "perSecond": 18.3,
+    "medianMs": {
+     "setup": 0,
+     "wait": 6.3,
+     "read": 45.6,
+     "dsp": 4.2,
+     "total": 55.9
+    },
+    "medianCaptureUs": 2078,
+    "bytesPerCapture": 32760
+   },
+   {
+    "rate": 10000000,
+    "bits": 8,
+    "captures": 57,
+    "errors": 0,
+    "retries": 0,
+    "seconds": 3.04,
+    "perSecond": 18.8,
+    "medianMs": {
+     "setup": 0,
+     "wait": 5.6,
+     "read": 45.4,
+     "dsp": 3.4,
+     "total": 54.1
+    },
+    "medianCaptureUs": 1668,
+    "bytesPerCapture": 32760
+   },
+   {
+    "rate": 20000000,
+    "bits": 8,
+    "captures": 57,
+    "errors": 0,
+    "retries": 0,
+    "seconds": 3.02,
+    "perSecond": 18.9,
+    "medianMs": {
+     "setup": 0,
+     "wait": 4.8,
+     "read": 45.4,
+     "dsp": 3.4,
+     "total": 53.6
+    },
+    "medianCaptureUs": 849,
+    "bytesPerCapture": 32760
+   },
+   {
+    "rate": 40000000,
+    "bits": 8,
+    "captures": 58,
+    "errors": 0,
+    "retries": 0,
+    "seconds": 3.02,
+    "perSecond": 19.2,
+    "medianMs": {
+     "setup": 0,
+     "wait": 4.4,
+     "read": 45.3,
+     "dsp": 2.2,
+     "total": 51.8
+    },
+    "medianCaptureUs": 439,
+    "bytesPerCapture": 32760
+   },
+   {
+    "rate": 80000000,
+    "bits": 8,
+    "captures": 57,
+    "errors": 0,
+    "retries": 0,
+    "seconds": 3,
+    "perSecond": 19,
+    "medianMs": {
+     "setup": 0,
+     "wait": 4.3,
+     "read": 45.3,
+     "dsp": 4.1,
+     "total": 53.7
+    },
+    "medianCaptureUs": 235,
+    "bytesPerCapture": 32760
+   },
+   {
+    "rate": 4000000,
+    "bits": 10,
+    "captures": 44,
+    "errors": 0,
+    "retries": 0,
+    "seconds": 3,
+    "perSecond": 14.7,
+    "medianMs": {
+     "setup": 0,
+     "wait": 8.9,
+     "read": 56.6,
+     "dsp": 4.2,
+     "total": 69.7
+    },
+    "medianCaptureUs": 4125,
+    "bytesPerCapture": 40950
+   },
+   {
+    "rate": 8000000,
+    "bits": 10,
+    "captures": 46,
+    "errors": 0,
+    "retries": 0,
+    "seconds": 3.01,
+    "perSecond": 15.3,
+    "medianMs": {
+     "setup": 0,
+     "wait": 6.6,
+     "read": 56,
+     "dsp": 3.3,
+     "total": 65.4
+    },
+    "medianCaptureUs": 2078,
+    "bytesPerCapture": 40950
+   },
+   {
+    "rate": 10000000,
+    "bits": 10,
+    "captures": 48,
+    "errors": 0,
+    "retries": 0,
+    "seconds": 3.05,
+    "perSecond": 15.8,
+    "medianMs": {
+     "setup": 0,
+     "wait": 5.9,
+     "read": 55.2,
+     "dsp": 1.7,
+     "total": 62.8
+    },
+    "medianCaptureUs": 1668,
+    "bytesPerCapture": 40950
+   },
+   {
+    "rate": 20000000,
+    "bits": 10,
+    "captures": 48,
+    "errors": 0,
+    "retries": 0,
+    "seconds": 3.04,
+    "perSecond": 15.8,
+    "medianMs": {
+     "setup": 0,
+     "wait": 5.1,
+     "read": 55.5,
+     "dsp": 2,
+     "total": 62.7
+    },
+    "medianCaptureUs": 849,
+    "bytesPerCapture": 40950
+   },
+   {
+    "rate": 40000000,
+    "bits": 10,
+    "captures": 48,
+    "errors": 0,
+    "retries": 0,
+    "seconds": 3.02,
+    "perSecond": 15.9,
+    "medianMs": {
+     "setup": 0,
+     "wait": 4.7,
+     "read": 55.9,
+     "dsp": 1.9,
+     "total": 62
+    },
+    "medianCaptureUs": 440,
+    "bytesPerCapture": 40950
+   },
+   {
+    "rate": 80000000,
+    "bits": 10,
+    "captures": 48,
+    "errors": 0,
+    "retries": 0,
+    "seconds": 3.06,
+    "perSecond": 15.7,
+    "medianMs": {
+     "setup": 0,
+     "wait": 4.7,
+     "read": 56,
+     "dsp": 3.1,
+     "total": 63.4
+    },
+    "medianCaptureUs": 235,
+    "bytesPerCapture": 40950
+   }
+  ],
+  "pageLoop": {
+   "captures": 89,
+   "seconds": 5.88,
+   "decoder": "ble-adv",
+   "windows": 4,
+   "perSecond": 15.1,
+   "rate": 4000000,
+   "bits": 8
+  },
+  "sweep": {
+   "rate": 20000000,
+   "bits": 8,
+   "capturesPerChannel": 4,
+   "channels": [
+    {
+     "band": "2.4",
+     "ch": 1,
+     "mhz": 2412,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 2412,
+     "floorDb": -55.2,
+     "peakDb": -22.5,
+     "overFloorDb": 38.9,
+     "busyPct": 12.6,
+     "medianMs": 60.2
+    },
+    {
+     "band": "2.4",
+     "ch": 6,
+     "mhz": 2437,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 2437,
+     "floorDb": -50,
+     "peakDb": -31.9,
+     "overFloorDb": 10.9,
+     "busyPct": 0.4,
+     "medianMs": 55.7
+    },
+    {
+     "band": "2.4",
+     "ch": 11,
+     "mhz": 2462,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 2462,
+     "floorDb": -50.8,
+     "peakDb": -29.1,
+     "overFloorDb": 22.7,
+     "busyPct": 24.5,
+     "medianMs": 50.9
+    },
+    {
+     "band": "5",
+     "ch": 36,
+     "mhz": 5180,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5180,
+     "floorDb": -53,
+     "peakDb": -41.8,
+     "overFloorDb": 11.2,
+     "busyPct": 0.1,
+     "medianMs": 51.2
+    },
+    {
+     "band": "5",
+     "ch": 40,
+     "mhz": 5200,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5200,
+     "floorDb": -52.6,
+     "peakDb": -34.4,
+     "overFloorDb": 18,
+     "busyPct": 7.2,
+     "medianMs": 50.6
+    },
+    {
+     "band": "5",
+     "ch": 44,
+     "mhz": 5220,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5220,
+     "floorDb": -54.4,
+     "peakDb": -39,
+     "overFloorDb": 11.7,
+     "busyPct": 0.1,
+     "medianMs": 56.4
+    },
+    {
+     "band": "5",
+     "ch": 48,
+     "mhz": 5240,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5240,
+     "floorDb": -55,
+     "peakDb": -43.3,
+     "overFloorDb": 11.7,
+     "busyPct": 0.1,
+     "medianMs": 50.7
+    },
+    {
+     "band": "5",
+     "ch": 52,
+     "mhz": 5260,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5260,
+     "floorDb": -54.8,
+     "peakDb": -43.6,
+     "overFloorDb": 11.2,
+     "busyPct": 0,
+     "medianMs": 55.4
+    },
+    {
+     "band": "5",
+     "ch": 56,
+     "mhz": 5280,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5280,
+     "floorDb": -55.1,
+     "peakDb": -44,
+     "overFloorDb": 11.1,
+     "busyPct": 0.1,
+     "medianMs": 60.6
+    },
+    {
+     "band": "5",
+     "ch": 60,
+     "mhz": 5300,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5300,
+     "floorDb": -55.5,
+     "peakDb": -43.1,
+     "overFloorDb": 12.3,
+     "busyPct": 0.1,
+     "medianMs": 53.5
+    },
+    {
+     "band": "5",
+     "ch": 64,
+     "mhz": 5320,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5320,
+     "floorDb": -55.7,
+     "peakDb": -43.4,
+     "overFloorDb": 12.2,
+     "busyPct": 0.1,
+     "medianMs": 52.1
+    },
+    {
+     "band": "5",
+     "ch": 100,
+     "mhz": 5500,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5500,
+     "floorDb": -55.4,
+     "peakDb": -44.1,
+     "overFloorDb": 11.3,
+     "busyPct": 0,
+     "medianMs": 54.2
+    },
+    {
+     "band": "5",
+     "ch": 104,
+     "mhz": 5520,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5520,
+     "floorDb": -54.9,
+     "peakDb": -43.1,
+     "overFloorDb": 11.7,
+     "busyPct": 0.1,
+     "medianMs": 52.9
+    },
+    {
+     "band": "5",
+     "ch": 108,
+     "mhz": 5540,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5540,
+     "floorDb": -54.7,
+     "peakDb": -43.6,
+     "overFloorDb": 11.1,
+     "busyPct": 0,
+     "medianMs": 54.9
+    },
+    {
+     "band": "5",
+     "ch": 112,
+     "mhz": 5560,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5560,
+     "floorDb": -54.5,
+     "peakDb": -36.9,
+     "overFloorDb": 17.6,
+     "busyPct": 0.3,
+     "medianMs": 55.4
+    },
+    {
+     "band": "5",
+     "ch": 116,
+     "mhz": 5580,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5580,
+     "floorDb": -53.7,
+     "peakDb": -40.7,
+     "overFloorDb": 13,
+     "busyPct": 0.1,
+     "medianMs": 54.1
+    },
+    {
+     "band": "5",
+     "ch": 120,
+     "mhz": 5600,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5600,
+     "floorDb": -53.5,
+     "peakDb": -42.7,
+     "overFloorDb": 10.7,
+     "busyPct": 0.1,
+     "medianMs": 55.4
+    },
+    {
+     "band": "5",
+     "ch": 124,
+     "mhz": 5620,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5620,
+     "floorDb": -53.2,
+     "peakDb": -40.9,
+     "overFloorDb": 11.5,
+     "busyPct": 0.1,
+     "medianMs": 56.1
+    },
+    {
+     "band": "5",
+     "ch": 128,
+     "mhz": 5640,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5640,
+     "floorDb": -53.1,
+     "peakDb": -41.4,
+     "overFloorDb": 11.8,
+     "busyPct": 0.1,
+     "medianMs": 55.9
+    },
+    {
+     "band": "5",
+     "ch": 132,
+     "mhz": 5660,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5660,
+     "floorDb": -52.3,
+     "peakDb": -28.4,
+     "overFloorDb": 23.9,
+     "busyPct": 0.2,
+     "medianMs": 55
+    },
+    {
+     "band": "5",
+     "ch": 136,
+     "mhz": 5680,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5680,
+     "floorDb": -52.1,
+     "peakDb": -41,
+     "overFloorDb": 11.2,
+     "busyPct": 0.1,
+     "medianMs": 55.6
+    },
+    {
+     "band": "5",
+     "ch": 140,
+     "mhz": 5700,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5700,
+     "floorDb": -52.5,
+     "peakDb": -41.6,
+     "overFloorDb": 10.8,
+     "busyPct": 0,
+     "medianMs": 56.1
+    },
+    {
+     "band": "5",
+     "ch": 144,
+     "mhz": 5720,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5720,
+     "floorDb": -52.8,
+     "peakDb": -34.4,
+     "overFloorDb": 18.5,
+     "busyPct": 0.3,
+     "medianMs": 56.9
+    },
+    {
+     "band": "5",
+     "ch": 149,
+     "mhz": 5745,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5745,
+     "floorDb": -52.6,
+     "peakDb": -39.8,
+     "overFloorDb": 11.5,
+     "busyPct": 0.1,
+     "medianMs": 56.1
+    },
+    {
+     "band": "5",
+     "ch": 153,
+     "mhz": 5765,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5765,
+     "floorDb": -47.7,
+     "peakDb": -34.1,
+     "overFloorDb": 10.8,
+     "busyPct": 0.1,
+     "medianMs": 52.1
+    },
+    {
+     "band": "5",
+     "ch": 157,
+     "mhz": 5785,
+     "inMeasuredRange": true,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5785,
+     "floorDb": -46.1,
+     "peakDb": -37.3,
+     "overFloorDb": 9.3,
+     "busyPct": 0,
+     "medianMs": 55.6
+    },
+    {
+     "band": "5",
+     "ch": 161,
+     "mhz": 5805,
+     "inMeasuredRange": false,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5805,
+     "floorDb": -52,
+     "peakDb": -40.5,
+     "overFloorDb": 11.6,
+     "busyPct": 0.1,
+     "medianMs": 55.8
+    },
+    {
+     "band": "5",
+     "ch": 165,
+     "mhz": 5825,
+     "inMeasuredRange": false,
+     "ok": 4,
+     "errors": 0,
+     "tunedMHz": 5825,
+     "floorDb": -53.2,
+     "peakDb": -42.7,
+     "overFloorDb": 10.5,
+     "busyPct": 0,
+     "medianMs": 53.7
+    }
+   ],
+   "busiest5": 132
+  },
+  "decode5": {
+   "ch": 132,
+   "mhz": 5660,
+   "chosenBy": "strongest in the sweep",
+   "seconds": 20,
+   "rate": 20000000,
+   "captures": 308,
+   "errors": 0,
+   "detections": 176,
+   "frames": 0,
+   "byRateMbps": {},
+   "byWidthMHz": {},
+   "airtimeUs": 0,
+   "decodeMs": 12.7,
+   "recording": {
+    "name": "espsdr-selftest-5ghz-ch132-c5.sigmf",
+    "captures": 50
+   }
+  },
+  "interrupt": {
+   "resyncMs": 162.7,
+   "ok": true,
+   "captureInFlight": "completed",
+   "infoAfter": [
+    "C5SDR 6 burst 16380"
+   ],
+   "infoMs": 997.4,
+   "captureAfter": true
+  },
+  "reset": {
+   "ok": true,
+   "backMs": 2939.9,
+   "identity": "C5SDR 6 burst 16380",
+   "portStayed": true,
+   "captureAfter": true
+  }
+ },
+ "summary": [
+  "Capture rate with nothing drawn: 14.7/s at 4 MS/s 10-bit to 19.2/s at 40 MS/s 8-bit.",
+  "Through the page's loop: 15.1/s at 4 MS/s 8-bit (17.7/s with nothing drawn).",
+  "5 GHz sweep: 25 of 25 channels captured without error; strongest is channel 132 at 23.9 dB over its floor (2.4 GHz reference: channel 1 at 38.9 dB).",
+  "Decode on 5 GHz channel 132: 0 OFDM frame headers in 308 captures.",
+  "Interrupt: resynced in 162.7 ms and the board answered and captured afterwards.",
+  "Reset: the board was back in 2939.9 ms on the same port and captured afterwards."
+ ],
+ "cancelled": false,
+ "health": {
+  "timeouts": 0,
+  "damaged": 0,
+  "resyncs": 0,
+  "interrupts": 1,
+  "resets": 1,
+  "lastError": null,
+  "lastErrorAt": null
+ }
+}

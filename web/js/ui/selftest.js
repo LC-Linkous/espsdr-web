@@ -19,7 +19,7 @@ import { WIFI5_CHANNELS } from '../decode/ieee80211g.js';
 import { SigmfRecorder } from '../record/sigmf.js';
 import { receives, supports5GHz, rangeText } from '../device/ranges.js';
 
-export const SELFTEST_FORMAT = 1;
+export const SELFTEST_FORMAT = 2;      // 2: the sweep decodes as it goes and ranks channels by activity, not by peak
 const IDENTITY_COMMANDS = ['INFO', 'CAPS', 'VERSION?', 'LIMITS?', 'GAIN?'];
 const REFERENCE_24 = [{ ch: 1, mhz: 2412 }, { ch: 6, mhz: 2437 }, { ch: 11, mhz: 2462 }];
 const SWEEP_RATE = 20e6;                 // one 20 MHz channel per capture, as the OFDM decoder wants it
@@ -49,7 +49,7 @@ export function spectrumStats(bins) {
  * @returns { report, recording: {name, bytes} | null }
  */
 export async function runSelfTest({ radio, session = {}, settings, pageRate = null, options = {}, progress = () => {}, cancelled = () => false, version = 'dev' }) {
-  const opt = { label: '', apChannel: null, apWidth: null, reset: true, secondsPerRate: 3, sweepCaptures: 4, decodeSeconds: null, keepCaptures: 50, ...options };
+  const opt = { label: '', apChannel: null, apWidth: null, reset: true, secondsPerRate: 3, sweepCaptures: 8, decodeSeconds: null, keepCaptures: 50, ...options };
   const family = radio.family ?? null, base = settings(), live = typeof radio.send === 'function';
   const has5 = supports5GHz(family);
   const report = {
@@ -129,10 +129,14 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
   for (const c of plan) {
     if (stop() || radio.failed) break;
     progress(`Sweep: ${c.band} GHz channel ${c.ch} (${c.mhz} MHz)…`);
-    const row = { band: c.band, ch: c.ch, mhz: c.mhz, inMeasuredRange: receives(family, c.mhz), ok: 0, errors: 0 }, stats = [], ms = [];
+    const row = { band: c.band, ch: c.ch, mhz: c.mhz, inMeasuredRange: receives(family, c.mhz), ok: 0, errors: 0, frames: 0 }, stats = [], ms = [];
     for (let k = 0; k < opt.sweepCaptures; k++) {
       const c0 = now();
-      try { const cap = await capture({ frequency: c.mhz, rate: sweepRate, bits: 8 }); row.ok++; ms.push(now() - c0); stats.push(spectrumStats(cap.spectrum)); row.tunedMHz = cap.frequency; }
+      try {
+        const cap = await capture({ frequency: c.mhz, rate: sweepRate, bits: 8 }); row.ok++; ms.push(now() - c0); stats.push(spectrumStats(cap.spectrum)); row.tunedMHz = cap.frequency;
+        // OFDM headers seen while passing through: the honest measure of "is there Wi-Fi here"
+        try { row.frames += decodeFrame({ iq: cap.iq, rateHz: cap.rate, centerHz: cap.frequency * 1e6, t: 0 }, 'wifi-ofdm').packets.length; } catch { /* counted in the decode step */ }
+      }
       catch (e) { row.errors++; row.lastError = message(e); if (radio.failed) break; }
     }
     if (stats.length) Object.assign(row, {
@@ -143,11 +147,16 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
   }
   {
     const five = steps.sweep.channels.filter(c => c.band === '5'), ref = steps.sweep.channels.filter(c => c.band === '2.4');
-    const failed = five.filter(c => c.errors).length, top = five.filter(c => c.ok).sort((a, b) => b.overFloorDb - a.overFloorDb)[0];
-    const refTop = ref.filter(c => c.ok).sort((a, b) => b.overFloorDb - a.overFloorDb)[0];
+    // Most active = most frame headers, then the largest share of the span above the floor.
+    // Not the tallest peak: a narrow spur is tall, and a spur is not a network.
+    const active = (a, b) => (b.frames - a.frames) || (b.busyPct - a.busyPct) || (b.overFloorDb - a.overFloorDb);
+    const failed = five.filter(c => c.errors).length, top = five.filter(c => c.ok).sort(active)[0];
+    const refTop = ref.filter(c => c.ok).sort(active)[0];
     steps.sweep.busiest5 = top ? top.ch : null;
-    say(`5 GHz sweep: ${five.length - failed} of ${five.length} channels captured without error` + (top ? `; strongest is channel ${top.ch} at ${top.overFloorDb} dB over its floor` : '')
-      + (refTop ? ` (2.4 GHz reference: channel ${refTop.ch} at ${refTop.overFloorDb} dB).` : '.')
+    steps.sweep.frames5 = five.reduce((n, c) => n + c.frames, 0);
+    const how = c => `${c.frames} frame header${c.frames === 1 ? '' : 's'}, ${c.busyPct} % of the span busy`;
+    say(`5 GHz sweep: ${five.length - failed} of ${five.length} channels captured without error` + (top ? `; ${steps.sweep.frames5} OFDM frame headers in passing; most active is channel ${top.ch} (${how(top)})` : '')
+      + (refTop ? `. 2.4 GHz reference: channel ${refTop.ch} (${how(refTop)}).` : '.')
       + (has5 ? '' : ' This chip is not known to receive at 5 GHz, so only "no errors" is expected here.'));
   }
 
@@ -157,7 +166,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
     const want = WIFI5_CHANNELS.find(c => c.ch === Number(opt.apChannel)) || WIFI5_CHANNELS.find(c => c.ch === steps.sweep.busiest5) || WIFI5_CHANNELS[0];
     const seconds = opt.decodeSeconds ?? (has5 ? 20 : 8);
     progress(`Decoding OFDM headers on 5 GHz channel ${want.ch} for ${seconds} s…`);
-    const d = { ch: want.ch, mhz: want.mhz, chosenBy: Number(opt.apChannel) === want.ch ? 'the channel you entered' : 'strongest in the sweep', seconds, rate: sweepRate,
+    const d = { ch: want.ch, mhz: want.mhz, chosenBy: Number(opt.apChannel) === want.ch ? 'the channel you entered' : 'most active in the sweep', seconds, rate: sweepRate,
       captures: 0, errors: 0, detections: 0, frames: 0, byRateMbps: {}, byWidthMHz: {}, airtimeUs: 0, decodeMs: [] };
     const rec = new SigmfRecorder(); rec.start();
     const t0 = now();

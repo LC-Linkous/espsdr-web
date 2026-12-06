@@ -48,7 +48,7 @@ const quick = { secondsPerRate: 0.05, sweepCaptures: 2, decodeSeconds: 0.4, keep
   assert.deepEqual(report.steps.rates.map(r => r.bytesPerCapture).slice(0, 4), [32760, 32760, 32760, 40950]);
   assert.equal(report.steps.pageLoop.perSecond, 18);
   const sweep = report.steps.sweep.channels;
-  assert.equal(sweep.length, 3 + WIFI5_CHANNELS.length); assert.ok(sweep.every(c => c.ok === 2 && c.errors === 0));
+  assert.equal(sweep.length, 3 + WIFI5_CHANNELS.length); assert.ok(sweep.every(c => c.ok === 2 && c.errors === 0 && c.frames === 0));
   assert.equal(sweep.find(c => c.mhz === 5220).inMeasuredRange, false); assert.equal(sweep[0].inMeasuredRange, true);
   assert.equal(report.steps.sweep.busiest5, 44, 'the channel with the strongest signal'); assert.equal(report.steps.sweep.rate, 20e6);
   assert.equal(report.steps.decode5.ch, 44); assert.equal(report.steps.decode5.frames, 0); assert.ok(report.steps.decode5.captures > 0);

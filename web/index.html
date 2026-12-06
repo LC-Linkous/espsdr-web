@@ -188,7 +188,7 @@
     </div>
   </div>
   <div class="stats">
-  <div title="Real capture cadence — link-bound (~6/s on hardware at 8-bit; the simulator runs faster)"><div class="n" id="fps">—</div><div class="k">bursts / s</div></div>
+  <div title="Real capture cadence — link-bound (15 to 19/s measured on an ESP32-C5 at 8-bit; the simulator runs faster)"><div class="n" id="fps">—</div><div class="k">bursts / s</div></div>
   <div title="Duty cycle: the share of wall-clock time actually spent listening. One burst is a short window; the link spends the rest shipping it, so you hear a fraction of a percent of the air. Lower sample rate = longer window = higher duty. (Distinct from the time-domain 'on air %', which is how full one captured window is.)"><div class="n" id="duty">—</div><div class="k">% duty</div></div>
   <div><div class="n" id="rbw">—</div><div class="k">kHz / bin</div></div>
   <div><div class="n" id="peak">—</div><div class="k">peak MHz</div></div>
@@ -197,7 +197,7 @@
 </div>
     <details class="help">
       <summary>What do these numbers mean?</summary>
-      <p><strong>Bursts / s</strong> is how many captures arrive each second; the serial link sets it (about 6 on hardware at 8-bit).</p>
+      <p><strong>Bursts / s</strong> is how many captures arrive each second; the serial link sets it (15 to 19 measured on an ESP32-C5 at 8-bit, a few less at 10-bit).</p>
       <p><strong>% duty</strong> is the share of time the radio is actually listening. One burst is a short window and the link spends the rest shipping it, so a lower sample rate means a longer window and a higher duty.</p>
       <p><strong>kHz / bin</strong> is the width of one FFT bin. <strong>Peak</strong> is the strongest bin in the last burst. <strong>Retries</strong> counts captures the page had to ask for again.</p>
     </details>

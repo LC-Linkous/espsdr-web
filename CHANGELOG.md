@@ -2,6 +2,15 @@
 
 ## [Unreleased] — task-first layout
 
+### Self-test: pick the active channel, not the tallest peak
+
+- The 5 GHz sweep now decodes OFDM headers on every capture as it passes
+  (8 captures per channel, was 4) and ranks channels by frame headers, then
+  by how much of the span is above the floor. The first C5 run chose channel
+  132 for a narrow spur 24 dB over the floor and decoded noise for 20 s.
+  Report format 2: `frames` per sweep channel, `sweep.frames5`.
+- Capture-rate text corrected from "about 6/s" to the measured 15 to 19/s.
+
 ### Devices tab: steady rows
 
 - The Devices table is now updated in place instead of being rebuilt
