@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.5.0">
+<link rel="stylesheet" href="css/style.css?v=1.6.0">
 </head>
 <body>
 <div class="wrap">
@@ -53,9 +53,11 @@
 <div class="presets" role="group" aria-label="What do you want to do?">
   <span class="presetlead">I want to</span>
   <button class="preset" data-preset="scan" aria-pressed="true" title="Decoder off, widest span, Wi-Fi channel overlay">Scan 2.4 GHz</button>
+  <button class="preset" data-preset="scan5" aria-pressed="false" disabled title="Needs a board that receives 5 GHz (the ESP32-C5). Connect one to use this.">Scan 5 GHz</button>
   <button class="preset" data-preset="ble" aria-pressed="false" title="BLE advertising decoder, BLE overlay and occupancy">Decode BLE advertising</button>
   <button class="preset" data-preset="z154" aria-pressed="false" title="802.15.4 decoder with Zigbee and Thread dissectors, 802.15.4 overlay and occupancy">Decode Zigbee / Thread</button>
   <button class="preset" data-preset="wifi" aria-pressed="false" title="802.11b DSSS decoder with ESP-NOW, Wi-Fi overlay and occupancy">Decode Wi‑Fi / ESP‑NOW</button>
+  <button class="preset" data-preset="wifi5" aria-pressed="false" disabled title="Needs a board that receives 5 GHz (the ESP32-C5). Connect one to use this.">Decode 5 GHz Wi‑Fi</button>
 </div>
 
 <div class="panel strip needs-source">
@@ -64,6 +66,7 @@
         <span id="tuneAutoText"></span>
         <button id="tuneManual" class="small">Take manual control</button>
       </div>
+  <p class="hint tunerange" id="tuneRange" role="status" hidden></p>
   <div class="stripgroups">
     <div class="stripgroup">
       <h2>Tune</h2>
@@ -121,7 +124,7 @@
     <div class="stripgroup">
       <h2>Decode</h2>
       <div class="controls row decctl">
-      <select id="decDecoder" aria-label="Decoder"><option value="off" selected>Decoder off</option><option value="ble-adv">BLE advertising</option><option value="ieee802154">802.15.4 / Zigbee / Thread</option><option value="wifi-dsss">Wi‑Fi 802.11b / ESP‑NOW</option><option value="wifi-ofdm">Wi‑Fi 802.11a/g (airtime)</option></select>
+      <select id="decDecoder" aria-label="Decoder"><option value="off" selected>Decoder off</option><option value="ble-adv">BLE advertising</option><option value="ieee802154">802.15.4 / Zigbee / Thread</option><option value="wifi-dsss">Wi‑Fi 802.11b / ESP‑NOW</option><option value="wifi-ofdm">Wi‑Fi OFDM airtime (2.4 and 5 GHz)</option></select>
       <label class="inline" title="Steps across the decoder's channels every 3 s (live boards only; replay and the simulator are never retuned)"><input type="checkbox" id="decAuto" checked> Auto tune + hop</label>
       <label class="inline" title="Drop a live board to the lowest sample rate the decoder can use — a longer listen window per burst, so more packets land in it. Untick to keep your chosen rate."><input type="checkbox" id="decOptRate" checked> Optimize rate</label>
       </div>
@@ -192,7 +195,7 @@
   </div>
   <div class="viewblock" data-view="occ" data-label="Occupancy">
     <div class="viewtools">
-      <label class="inline">Band <select id="occband"><option value="wifi" selected>Wi‑Fi</option><option value="ble">BLE</option><option value="z154">802.15.4</option></select></label>
+      <label class="inline">Band <select id="occband"><option value="wifi" selected>Wi‑Fi</option><option value="ble">BLE</option><option value="z154">802.15.4</option><option value="wifi5">Wi‑Fi 5 GHz</option></select></label>
       <label class="inline" title="A channel counts as busy in a capture when its average power is this far above the noise floor">Busy above floor <select id="occthr"><option value="6">+6 dB</option><option value="10" selected>+10 dB</option><option value="15">+15 dB</option></select></label>
       <label class="inline" title="How many recent captures the percentages cover">Over the last <select id="occwin"><option value="50">50</option><option value="200" selected>200</option><option value="1000">1000</option></select> captures</label>
     </div>
@@ -208,11 +211,15 @@
     <div class="spechint" id="tdreadout"></div>
   </div>
   <div class="viewblock" data-view="iq" data-label="I/Q scatter">
+    <div class="viewtools">
+      <label class="inline" title="Whole capture: every sample across the span. Packet only: just the samples of one decoded packet, on its own channel, while it is on the air. It follows the newest packet that passes the Packets filter, or the held packet.">Show <select id="iqMode"><option value="raw" selected>Whole capture</option><option value="packet">Packet only (follows the Packets filter)</option></select></label>
+    </div>
     <canvas id="iq" width="300" height="300"></canvas>
-    <div class="spechint">Raw samples, one dot each. The scatter stays uncorrected even with image reject on.</div>
+    <div class="spechint" id="iqreadout">Raw samples, one dot each. The scatter stays uncorrected even with image reject on.</div>
   </div>
   <div class="viewblock pktview" data-view="pkt" data-label="Packets">
     <div id="decCounters" class="spechint"></div>
+    <p id="decNote" class="hint decnote" hidden></p>
     <div class="pkttools">
       <input type="search" id="pktFilter" placeholder="Filter by address, type, channel or info" aria-label="Filter packets">
       <span id="pktShown" class="hint"></span>
@@ -350,6 +357,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.5.0"></script>
+<script type="module" src="js/app.js?v=1.6.0"></script>
 </body>
 </html>

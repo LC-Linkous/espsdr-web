@@ -536,3 +536,9 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 .pkttable tbody tr.pkt.held td:first-child { box-shadow: inset 3px 0 0 var(--yellow); }
 .pktactions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .pktactions .hint { margin: 0; font-size: 13px; }
+
+/* ---- 5 GHz: range note, greyed presets; decoder note; packet-only scatter ---- */
+.tunerange { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--yellow); border-radius: var(--radius-sm); background: var(--yellow-dim); color: var(--text); font-size: 14px; }
+.preset:disabled { opacity: .45; cursor: not-allowed; }
+.decnote { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+#iqreadout { min-height: 2.8em; }

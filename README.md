@@ -116,6 +116,18 @@ fc = meta["captures"][0]["core:frequency"]         # Hz
 packet = meta["global"].get("espsdr:packet")       # what the page decoded from it
 ```
 
+## 5 GHz
+
+An ESP32-C5 also receives 5 GHz Wi-Fi (measured upstream at 5180 to 5800 MHz).
+With one connected, *Scan 5 GHz* and *Decode 5 GHz Wi-Fi* are enabled, and
+channels 36 to 165 appear in the channel picker, the overlay and occupancy.
+5 GHz Wi-Fi is all OFDM, so the decoder there is the airtime one: it reads
+each frame's legacy header (rate, length, airtime) on every 20 MHz channel in
+the span. Wider frames repeat that header on each channel they use; with a
+span of 40 or 80 MS/s the copies are folded into one frame marked 40 or 80
+MHz. The C3 and S3 do not receive 5 GHz and the page says so if you tune
+them there.
+
 ## On the page
 
 - **Spectrum + waterfall** with click-to-tune, a band overlay (Wi-Fi channels,

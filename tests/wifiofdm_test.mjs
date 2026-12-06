@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { parseRecording } from '../web/js/record/sigmf.js';
-import { airtimeUs } from '../web/js/decode/ieee80211g.js';
+import { airtimeUs, WIFI5_CHANNELS, mergeWide } from '../web/js/decode/ieee80211g.js';
+import { channelize } from '../web/js/decode/dsp.js';
 import { decodeFrame } from '../web/js/decode/pipeline.js';
 
 // --- unit checks ---
@@ -51,5 +52,49 @@ assert.ok(all.every(p => p.decoder === 'wifi-ofdm'), 'engine tags the decoder id
 const zero = decodeFrame({ iq: new Float32Array(bursts[0].iq.length), rateHz: bursts[0].rate, centerHz: bursts[0].centerHz, t: 0 }, 'wifi-ofdm');
 noisePackets = zero.packets.length;
 assert.equal(noisePackets, 0, 'silent burst yields no OFDM packet');
+
+// --- 5 GHz: the same frames, presented as if the capture were centred on a 5 GHz channel ---
+{
+  const b = bursts[0], e = expected[0];
+  const chMHz = { 1: 2412, 6: 2437, 11: 2462 }[e.channel];
+  const at5 = decodeFrame({ iq: b.iq, rateHz: b.rate, centerHz: b.centerHz - chMHz * 1e6 + 5180e6, t: 0 }, 'wifi-ofdm');
+  assert.equal(at5.packets.length, 1, 'a frame on a 5 GHz channel is decoded');
+  assert.equal(at5.packets[0].channel, 36); assert.equal(at5.packets[0].mhz, 5180);
+  assert.equal(at5.packets[0].rateMbps, e.rate); assert.equal(at5.packets[0].len, e.length);
+  assert.equal(at5.packets[0].width, 20);
+  assert.equal(WIFI5_CHANNELS.length, 25); assert.deepEqual(WIFI5_CHANNELS[0], { ch: 36, mhz: 5180 }); assert.deepEqual(WIFI5_CHANNELS.at(-1), { ch: 165, mhz: 5825 });
+
+  // --- a 40 MHz frame: the same 20 MHz preamble on two neighbouring channels at once ---
+  // Build it from the fixture: bring the frame to 40 MS/s, then place one copy 10 MHz
+  // below the centre and one 10 MHz above, as a 40 MHz transmitter's legacy header is.
+  const base20 = channelize(b.iq, b.rate, chMHz * 1e6 - b.centerHz, 20e6, 9e6);          // the frame alone, at baseband
+  const n = base20.i.length, up = new Float32Array(n * 4);
+  const taps = Array.from({ length: 31 }, (_, k) => { const x = (k - 15) / 2; return (x === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x)) * (0.54 - 0.46 * Math.cos(2 * Math.PI * k / 30)); });
+  for (let m = 0; m < 2 * n; m++) {                       // interpolate by 2 (zero-stuff + windowed sinc)
+    let re = 0, im = 0;
+    for (let k = 0; k < 31; k++) { const src = m - k + 15; if (src < 0 || src >= 2 * n || src % 2) continue; re += base20.i[src / 2] * taps[k]; im += base20.q[src / 2] * taps[k]; }
+    for (const sign of [-1, 1]) {                         // copies at -10 and +10 MHz of a 40 MS/s capture
+      const th = sign * 2 * Math.PI * 10e6 / 40e6 * m, c = Math.cos(th), sn = Math.sin(th);
+      up[2 * m] += (re * c - im * sn) * 0.5; up[2 * m + 1] += (re * sn + im * c) * 0.5;
+    }
+  }
+  const wide = decodeFrame({ iq: up, rateHz: 40e6, centerHz: 5190e6, t: 0 }, 'wifi-ofdm');
+  assert.equal(wide.packets.length, 1, 'two copies of one header on channels 36 and 40 are one frame');
+  assert.equal(wide.packets[0].width, 40); assert.equal(wide.packets[0].channel, '36–40');
+  assert.equal(wide.packets[0].rateMbps, e.rate); assert.equal(wide.packets[0].len, e.length);
+  assert.match(wide.packets[0].type, / · 40 MHz$/);
+}
+
+// --- mergeWide on its own: what does and does not count as one frame ---
+{
+  const pk = (channel, mhz, over = {}) => ({ channel, mhz, type: 'OFDM 24M', rateMbps: 24, len: 300, start: 500, rssiDbfs: -30, width: 20, fields: { summary: 's' }, ...over });
+  const four = mergeWide([pk(48, 5240), pk(36, 5180, { rssiDbfs: -20 }), pk(44, 5220, { start: 503 }), pk(40, 5200)]);
+  assert.equal(four.length, 1); assert.equal(four[0].width, 80); assert.equal(four[0].channel, '36–48'); assert.equal(four[0].rssiDbfs, -20, 'the strongest copy is kept');
+  assert.equal(mergeWide([pk(36, 5180), pk(40, 5200, { len: 301 })]).length, 2, 'different length: two frames');
+  assert.equal(mergeWide([pk(36, 5180), pk(40, 5200, { start: 900 })]).length, 2, 'different instant: two frames');
+  assert.equal(mergeWide([pk(36, 5180), pk(44, 5220)]).length, 2, 'not neighbours: two frames');
+  assert.equal(mergeWide([pk(1, 2412), pk(6, 2437)]).length, 2, '2.4 GHz channels are 25 MHz apart and never merge');
+  assert.deepEqual(mergeWide([]), []);
+}
 
 console.log(`wifi-ofdm ok: ${detected} detected, parity ${parityOk}/${detected}, rate+len+airtime ${rateLenOk}/${bursts.length}, 0 wrong, 0 on silence`);

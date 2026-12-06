@@ -36,6 +36,8 @@ jobs:
         run: node tests/protocol_baseline_test.mjs
       - name: Burst memory behind hold and save
         run: node tests/bursts_test.mjs
+      - name: One packet's samples for the I/Q scatter
+        run: node tests/constellation_test.mjs
       - name: Diagnostics collector
         run: node tests/diag_test.mjs
       - name: Decoder rate optimization (audit item 4)

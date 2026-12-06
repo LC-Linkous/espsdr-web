@@ -35,6 +35,26 @@
   which have passed the protocol baseline, the limits, the firmware and
   protocol baseline, links (including hackrf-web) and credits. The header no
   longer links hackrf-web directly; the empty state links to the setup steps.
+- **5 GHz Wi-Fi (ESP32-C5).** *Scan 5 GHz* and *Decode 5 GHz Wi-Fi* presets,
+  greyed out unless the connected board receives there. Channels 36 to 165
+  are in the channel picker, the Wi-Fi overlay and a new *Wi-Fi 5 GHz*
+  occupancy band; the OFDM airtime decoder checks every 20 MHz channel in the
+  span at 5 GHz, and auto-hop steps the 5 GHz channels when the radio is tuned
+  there. A 40 or 80 MHz frame, which repeats its legacy header on each channel
+  it covers, is reported once with its width when the span shows more than
+  one of its channels (`mergeWide`); a note under the counters explains what
+  is and is not read.
+- **Measured reception ranges** per chip family (`web/js/device/ranges.js`,
+  from upstream's own measurements): tuning outside the connected board's
+  range shows a note, because the firmware accepts any frequency.
+- Presets now belong to a band: a 2.4 GHz preset brings the radio back from
+  5 GHz, and the reverse; within its band a preset leaves the tuning alone.
+- **I/Q scatter, packet only.** A *Show* control on the scatter switches from
+  the whole capture to one packet's own samples: its channel isolated the way
+  its decoder does it, and only the part where that channel was on the air.
+  It follows the newest packet that passes the Packets filter (or the held
+  packet), so filtering the table to one address shows that device's
+  constellation (`web/js/ui/constellation.js`).
 - **Hold one packet's burst.** *Hold next packet* in the Packets toolbar
   freezes the spectrum, time domain and I/Q views (and the table) on the burst
   the next packet is decoded from; every expanded row also has *Show this

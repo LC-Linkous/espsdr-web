@@ -14,10 +14,19 @@ import { toJson, toPcap } from '../decode/export.js';
 import { ADV_CHANNELS } from '../decode/ble.js';
 import { Z154_CHANNELS } from '../decode/ieee802154.js';
 import { WIFI_CHANNELS } from '../decode/ieee80211.js';
+import { WIFI5_CHANNELS } from '../decode/ieee80211g.js';
 
 // Channel plan each decoder hops across in auto mode. A decoder with no entry
 // (or whose signal fills the whole span) is left on whatever the user tuned.
 const HOP_CHANNELS = { 'ble-adv': ADV_CHANNELS, 'ieee802154': Z154_CHANNELS, 'wifi-dsss': WIFI_CHANNELS, 'wifi-ofdm': WIFI_CHANNELS };
+// OFDM exists in both Wi-Fi bands, so its plan follows the band the radio is in:
+// tuned at 5 GHz it steps the 5 GHz channels, otherwise 1 / 6 / 11.
+export const hopPlan = (decoder, mhz) => decoder === 'wifi-ofdm' && mhz >= 4900 ? WIFI5_CHANNELS : HOP_CHANNELS[decoder];
+
+// Said on screen while a decoder is on: what it can and cannot read.
+const DECODER_NOTE = {
+  'wifi-ofdm': 'Reads the legacy header that every OFDM frame sends on each 20 MHz channel it uses: rate, length and airtime, not the payload. A 40 or 80 MHz frame repeats that header on each of its channels; when the span covers more than one of them, matching copies in a capture are shown as one frame with its width. With a 20 MS/s span (what Optimize rate picks) you see one channel, in the longest window.',
+};
 
 // How far above the channel to tune, to keep the chip's DC spike out of a
 // narrow signal. Wide OFDM is the exception: it leaves its DC subcarrier null,
@@ -51,7 +60,7 @@ export function preferredRate(decoder, rates) {
 
 const NO_BURSTS = { has: () => false, hold: () => false, release() {}, save() {}, clear() {}, held: () => null };
 
-export function initPackets({ log, session, setFrequency, setRate, rates = () => [], onResult = () => {}, bursts = NO_BURSTS }) {
+export function initPackets({ log, session, setFrequency, setRate, rates = () => [], onResult = () => {}, bursts = NO_BURSTS, onPacket = () => {} }) {
   // RSSI is a relative dBFS level; Cal shows it as dBm when calibrated.
   const fmtLevel = v => Cal.format(v);
   const ui = {
@@ -59,7 +68,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     body: $('#pktBody'), empty: $('#pktEmpty'),
     filter: $('#pktFilter'), shown: $('#pktShown'),
     clear: $('#pktClear'), format: $('#pktFormat'), export: $('#pktExport'), pause: $('#pktPause'),
-    holdNext: $('#pktHoldNext'),
+    holdNext: $('#pktHoldNext'), note: $('#decNote'), freq: $('#freq'),
   };
   const state = {
     decoder: 'off', packets: [], shown: 0, paused: false,
@@ -232,7 +241,9 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     if (state.t0 == null) state.t0 = p.t;
     state.packets.push(p);
     if (state.packets.length > MAX_KEPT) state.packets.shift();
-    if (state.holdNext && matches(cellsFor(p)) && bursts.has(p.burst)) { armHoldNext(false); hold(p); }
+    const passes = matches(cellsFor(p));
+    if (state.holdNext && passes && bursts.has(p.burst)) { armHoldNext(false); hold(p); }
+    if (passes) onPacket(p);            // e.g. the I/Q scatter in "packet only" mode
     if (state.paused) return;
     ui.empty.hidden = true;
     const cells = cellsFor(p);
@@ -273,7 +284,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   // sample rate is handled separately by applyRateOpt, so hopping works at any
   // rate (just with worse duty cycle at high rates).
   function hopTick() {
-    const plan = HOP_CHANNELS[state.decoder];
+    const plan = hopPlan(state.decoder, Number(ui.freq.value));
     if (!ui.auto.checked || !plan || session.simulated || session.replay) return;
     const now = performance.now();
     if (state.lastHop && now - state.lastHop < HOP_DWELL_MS) return;
@@ -298,6 +309,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   ui.decoder.addEventListener('change', () => {
     state.decoder = ui.decoder.value;
     worker.postMessage({ type: 'config', decoder: state.decoder });
+    ui.note.textContent = DECODER_NOTE[state.decoder] || ''; ui.note.hidden = !DECODER_NOTE[state.decoder];
     state.lastHop = 0;
     counters();
     log(state.decoder === 'off' ? '[decode] off' : `[decode] ${ui.decoder.selectedOptions[0].textContent}${ui.auto.checked ? ' · auto tune/hop' : ''}`);
@@ -349,5 +361,14 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   });
 
   counters();
-  return { push, refreshHint: counters, released };
+  /** The newest packet that passes the table filter and whose burst is still in memory, or null. */
+  function latestMatching() {
+    for (let i = state.packets.length - 1; i >= 0; i--) {
+      const p = state.packets[i];
+      if (bursts.has(p.burst) && matches(cellsFor(p))) return p;
+    }
+    return null;
+  }
+
+  return { push, refreshHint: counters, released, latestMatching };
 }

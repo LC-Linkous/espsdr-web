@@ -16,7 +16,8 @@
  * fits any burst window with room to spare (unlike the DSSS frames, which the
  * window truncates).
  *
- * Chain per Wi-Fi channel (1/6/11) inside the span, at a 20 MS/s baseband
+ * Chain per Wi-Fi channel inside the span (1/6/11 at 2.4 GHz, every 20 MHz
+ * channel at 5 GHz), at a 20 MS/s baseband
  * (one OFDM symbol = 64-point FFT + 16-sample cyclic prefix = 80 samples):
  *   L-STF autocorrelation (lag 16) → packet detect + coarse CFO →
  *   L-LTF cross-correlation → fine timing + fine CFO + per-subcarrier channel
@@ -34,6 +35,43 @@ import { channelize } from './dsp.js';
 import { WIFI_CHANNELS } from './ieee80211.js';
 
 export const OFDM_RATE = 20e6;          // baseband the decoder channelizes to
+
+// 5 GHz is OFDM only, on 20 MHz channels that do not overlap: every one is
+// worth checking, and only those inside the span cost anything.
+export const WIFI5_CHANNELS = [36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 149, 153, 157, 161, 165]
+  .map(ch => ({ ch, mhz: 5000 + 5 * ch }));
+
+/**
+ * A 40 or 80 MHz transmission repeats its legacy preamble and L-SIG on every
+ * 20 MHz channel it covers, so one frame shows up as the same header, at the
+ * same instant, on neighbouring channels. Fold those copies into one packet
+ * that says how wide it was. `start` is the preamble position in 20 MS/s
+ * samples; copies of one frame agree to within a few samples.
+ * Channels 20 MHz apart only exist at 5 GHz, so 2.4 GHz results pass through.
+ */
+export function mergeWide(packets) {
+  const out = [], used = new Set();
+  const sorted = [...packets].sort((a, b) => a.mhz - b.mhz);
+  for (let i = 0; i < sorted.length; i++) {
+    if (used.has(i)) continue;
+    const group = [sorted[i]];
+    for (let j = i + 1; j < sorted.length; j++) {
+      const last = group[group.length - 1], p = sorted[j];
+      if (used.has(j) || p.mhz - last.mhz !== 20) continue;
+      if (p.rateMbps !== last.rateMbps || p.len !== last.len || Math.abs(p.start - last.start) > 8) continue;
+      group.push(p); used.add(j);
+    }
+    if (group.length === 1) { out.push(sorted[i]); continue; }
+    const best = group.reduce((a, b) => b.rssiDbfs > a.rssiDbfs ? b : a);
+    const width = group.length * 20, first = group[0].channel, last = group[group.length - 1].channel;
+    out.push({
+      ...best, width, channel: `${first}–${last}`, mhz: (group[0].mhz + group[group.length - 1].mhz) / 2,
+      type: `${best.type} · ${width} MHz`,
+      fields: { ...best.fields, summary: `${best.fields.summary} · seen on ${group.length} channels (${first} to ${last}), so at least ${width} MHz wide` },
+    });
+  }
+  return out;
+}
 const NFFT = 64, CP = 16;
 const DET_MIN = 0.5, CONF_MIN = 0.85;   // detection / BPSK-confidence gates
 
@@ -197,6 +235,9 @@ function noiseFloorPow(I, Q) {
   return Math.max(pows[Math.floor(pows.length * 0.15)], 1e-12);
 }
 
+// 2.4 GHz: the three non-overlapping channels. 5 GHz: all of them.
+const ALL_CHANNELS = [...WIFI_CHANNELS, ...WIFI5_CHANNELS];
+
 /**
  * @param {{iq:Float32Array, rateHz:number, centerHz:number, t:number}} frame
  * @param {import('./pipeline.js').DecodeContext} [ctx]
@@ -207,7 +248,7 @@ export function decodeWifiOfdm(frame, ctx, _opts = {}) {
   if (rateHz % OFDM_RATE !== 0) return { packets, detections, crcFails };  // need a clean 20 MS/s baseband
   const cutoff = 9e6;
 
-  for (const { ch, mhz } of WIFI_CHANNELS) {
+  for (const { ch, mhz } of ALL_CHANNELS) {
     const off = mhz * 1e6 - centerHz;
     if (Math.abs(off) > rateHz / 2 - 8.5e6) continue;         // 20 MHz channel not inside the span
     const { i, q } = ctx ? ctx.channel(off, OFDM_RATE, cutoff) : (() => { const c = channelize(iq, rateHz, off, OFDM_RATE, cutoff); return { i: c.i, q: c.q }; })();
@@ -224,12 +265,12 @@ export function decodeWifiOfdm(frame, ctx, _opts = {}) {
     packets.push({
       channel: ch, mhz, type: `OFDM ${r.rate}M`, addr: '—',
       len: r.length, crcOk: true, truncated: false,
-      rateMbps: r.rate, airtimeUs: air, upper: null, raw: null,
+      rateMbps: r.rate, airtimeUs: air, upper: null, raw: null, start: s0, width: 20,
       fields: { proto: '802.11a/g', summary: `${r.rate} Mbit/s · ${r.length} B · ${air} µs air` },
       rssiDbfs: +(10 * Math.log10(Math.max(sig, 1e-12))).toFixed(1),
       snrDb: +(10 * Math.log10(Math.max(sig - noise, 1e-12) / noise)).toFixed(1),
       t,
     });
   }
-  return { packets, detections, crcFails };
+  return { packets: mergeWide(packets), detections, crcFails };
 }

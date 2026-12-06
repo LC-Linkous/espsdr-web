@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.5.0">
+<link rel="stylesheet" href="css/style.css?v=1.6.0">
 </head>
 <body>
 <div class="wrap">
@@ -48,7 +48,7 @@
     <li><strong>Views:</strong> spectrum and waterfall, channel occupancy, time domain and I/Q scatter, in one, two or four windows.</li>
     <li><strong>Decoders:</strong> BLE advertising, 802.15.4 with Zigbee and Thread, Wi-Fi 802.11b with ESP-NOW, and 802.11a/g airtime.</li>
     <li><strong>Recording:</strong> SigMF archives that replay in the page and open in GNU Radio and inspectrum; packets export as JSON or pcap for Wireshark.</li>
-    <li><strong>One packet at a time:</strong> hold the views on the burst a packet was decoded from, and save that burst's I/Q for your own processing.</li>
+    <li><strong>One packet at a time:</strong> hold the views on the burst a packet was decoded from, save that burst's I/Q for your own processing, or set the I/Q scatter to show only the packets that pass the table filter.</li>
     <li><strong>Console:</strong> every command and reply, a box to type firmware commands, and pause, interrupt and reset for a stuck link.</li>
   </ul>
   <p>Nothing is installed, and the samples never leave the tab. The page is static files; the only outside request it makes is for its web fonts.</p>
@@ -104,7 +104,8 @@
     <li><strong>Encrypted traffic decodes to headers.</strong> Most Zigbee and Thread payloads are encrypted; you get addresses and header fields.</li>
     <li><strong>OFDM Wi-Fi is read at the header.</strong> The 802.11a/g decoder recovers rate, length and airtime, not the payload.</li>
     <li><strong>Levels are uncalibrated.</strong> Readings are dBFS until you set a one-point calibration in the Advanced tab; gain steps are table entries, not dB.</li>
-    <li><strong>Tuning is best near 2.4 GHz.</strong> The firmware accepts 100 to 6000 MHz, but the synthesiser only locks near the chip's own bands (2.4 GHz, and 5 GHz on the C5).</li>
+    <li><strong>Tuning depends on the chip.</strong> The firmware accepts 100 to 6000 MHz on every board and cannot tell whether it locked. Measured by ESPARGOS, the C3 and S3 receive from about 1850 to 2750 MHz, and the C5 from 2200 to 2650 and 5180 to 5800 MHz. The page says so when you tune outside your board's range.</li>
+    <li><strong>5 GHz needs an ESP32-C5.</strong> With one, <em>Scan 5 GHz</em> and <em>Decode 5 GHz Wi-Fi</em> unlock, with channels 36 to 165 in the picker, the overlay and occupancy. At 5 GHz the decoder reads the header of each frame (rate, length, airtime), one 20 MHz channel at a time; a 40 or 80 MHz frame is recognised when the span covers more than one of its channels.</li>
   </ul>
 </section>
 

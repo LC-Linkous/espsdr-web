@@ -31,6 +31,8 @@ import { $ } from './plot/dom.js';
 import { initConsole } from './ui/console.js';
 import { initTheme } from './ui/theme.js';
 import { BurstStore } from './ui/bursts.js';
+import { packetSamples } from './ui/constellation.js';
+import { receives, supports5GHz, rangeText } from './device/ranges.js';
 import { SigmfRecorder } from './record/sigmf.js';
 import { initBoard } from './ui/board.js';
 import { initSettings } from './ui/settings.js';
@@ -112,9 +114,10 @@ const packets = initPackets({
     has: seq => bursts.has(seq), hold: (seq, p) => holdBurst(seq, p), release: () => releaseBurst(),
     save: (seq, p) => saveBurst(seq, p), clear: () => bursts.clear(), held: () => held?.seq ?? null,
   },
+  onPacket: p => { if (iqMode() === 'packet' && !held) drawPacketIq(p); },
   rates: () => [...$('#rate').options].map(o => Number(o.value)),
   onResult: ({ seq, interesting, packets: n }) => { recording.onDecode(seq, interesting); if (n) bursts.keep(seq); },
-  setFrequency: mhz => { $('#freq').value = mhz; },
+  setFrequency: mhz => { $('#freq').value = mhz; updateBand(); },
   setRate: hz => {
     if (Number($('#rate').value) === hz || ![...$('#rate').options].some(o => Number(o.value) === hz)) return false;
     $('#rate').value = hz; $('#rate').dispatchEvent(new Event('change'));
@@ -131,7 +134,7 @@ function render({ bins, center, rate, iq }) {
   // The per-capture views stay on the held burst while one is held.
   if (held) return;
   spectrum.draw(bins, center, rate);
-  if (iq) { iqView.draw(iq); timeView.draw(iq, rate); }
+  if (iq) { if (iqMode() !== 'packet') iqView.draw(iq); timeView.draw(iq, rate); }
 }
 
 // ---- holding one burst ----
@@ -140,7 +143,8 @@ function drawHeld() {
   const f = held.frame;
   spectrum.avg = null;             // this burst alone, not blended into the running average
   spectrum.draw(f.bins, f.center, f.rate);
-  iqView.draw(f.iq); timeView.draw(f.iq, f.rate);
+  timeView.draw(f.iq, f.rate);
+  if (iqMode() !== 'packet' || !held.packet || !drawPacketIq(held.packet)) iqView.draw(f.iq);
 }
 const redrawHeld = () => { if (held) requestAnimationFrame(drawHeld); };
 
@@ -162,8 +166,39 @@ function releaseBurst() {
   $('#holdBar').hidden = true;
   spectrum.avg = null;             // do not carry the held burst into the live average
   packets.released();
+  if (iqMode() === 'packet') refreshPacketIq();
   log('[hold] back to live');
 }
+
+// ---- I/Q scatter: the whole capture, or one packet's own samples ----
+// In "packet only" mode the scatter shows the packet that is held, or else the
+// newest packet that passes the Packets filter: filter the table to one
+// address and the scatter is that device's packets and nothing else.
+const iqMode = () => $('#iqMode').value;
+const RAW_IQ_NOTE = $('#iqreadout').textContent;
+function drawPacketIq(p) {
+  const frame = bursts.get(p.burst), r = frame && packetSamples(frame, p);
+  if (!r) return false;
+  iqView.draw(r.iq);
+  const who = [p.type, p.addr && p.addr !== '—' ? p.addr : null].filter(Boolean).join(' · ');
+  $('#iqreadout').textContent = `${who || 'packet'} on ${r.mhz} MHz: ${r.kept} samples at ${r.rate / 1e6} MS/s, ${(r.cutoff * 2 / 1e6).toFixed(1)} MHz wide`
+    + (r.gated ? `, the part of capture #${p.burst} where that channel was on the air` : ` (all of capture #${p.burst}: the packet did not stand out from the noise on its channel)`)
+    + '. Scaled to fit; not full scale.';
+  return true;
+}
+function refreshPacketIq() {
+  if (iqMode() !== 'packet') { $('#iqreadout').textContent = RAW_IQ_NOTE; redrawHeld(); return; }
+  const p = held?.packet || packets.latestMatching();
+  if (p && drawPacketIq(p)) return;
+  iqView.draw(new Float32Array(0));
+  $('#iqreadout').textContent = $('#decDecoder').value === 'off'
+    ? 'Packet only: turn a decoder on. The scatter then shows each decoded packet by itself.'
+    : 'Packet only: waiting for a packet that passes the Packets filter.';
+}
+$('#iqMode').addEventListener('change', refreshPacketIq);
+$('#pktFilter').addEventListener('input', () => { if (iqMode() === 'packet' && !held) refreshPacketIq(); });
+$('#pktClear').addEventListener('click', () => { if (iqMode() === 'packet') refreshPacketIq(); });
+$('#decDecoder').addEventListener('change', () => { if (iqMode() === 'packet' && !held) refreshPacketIq(); });
 
 // One burst as a SigMF archive: the same format as a recording, so it replays
 // here (Open recording…) and opens in numpy, GNU Radio or inspectrum.
@@ -209,7 +244,7 @@ function setStatus(text, connected) {
   $('#emptyState').hidden = connected || !!session.everConnected;
   $('#capPause').disabled = $('#linkInterrupt').disabled = !connected;
   $('#boardReset').disabled = !(connected && !session.simulated && !session.replay);
-  board.refresh(); renderQuick(); renderHealth();
+  board.refresh(); renderQuick(); renderHealth(); updateBand();
   document.body.classList.toggle('is-idle', !connected);
   updateTakeover();
   $('#status').textContent = text;
@@ -354,28 +389,66 @@ $('#freqUp').addEventListener('click', () => tuneTo(Number($('#freq').value) + 5
     const g = document.createElement('optgroup'); g.label = label;
     for (const c of BANDS[band].channels.filter(pick)) g.appendChild(new Option(`${BANDS[band].prefix}${c.ch} · ${c.mhz} MHz`, c.mhz));
     jump.appendChild(g);
+    return g;
   };
-  group('Wi‑Fi', 'wifi');
+  group('Wi‑Fi 2.4 GHz', 'wifi');
+  group('Wi‑Fi 5 GHz', 'wifi5').dataset.band5 = '1';
   group('BLE advertising', 'ble', c => c.key);
   group('802.15.4 (Zigbee / Thread)', 'z154');
   jump.addEventListener('change', () => { if (jump.value) tuneTo(Number(jump.value)); jump.value = ''; });
 }
 
 // ---- presets: one click sets decoder, overlay and occupancy band together ----
+// `in` is the band the preset belongs to and `home` where it tunes when the
+// radio is somewhere else: a 2.4 GHz preset leaves a 2.4 GHz tuning alone, but
+// brings the radio back from 5 GHz, and the other way round.
+const BAND_24 = [2400, 2500], BAND_5 = [5150, 5850];
 const PRESETS = {
-  scan: { decoder: 'off', band: 'wifi', widest: true },
-  ble: { decoder: 'ble-adv', band: 'ble' },
-  z154: { decoder: 'ieee802154', band: 'z154' },
-  wifi: { decoder: 'wifi-dsss', band: 'wifi' },
+  scan: { decoder: 'off', band: 'wifi', widest: true, in: BAND_24, home: 2442 },
+  scan5: { decoder: 'off', band: 'wifi', occ: 'wifi5', widest: true, in: BAND_5, home: 5210, needs5: true },   // 5210: channels 36 to 48 in an 80 MHz span
+  ble: { decoder: 'ble-adv', band: 'ble', in: BAND_24, home: 2442 },
+  z154: { decoder: 'ieee802154', band: 'z154', in: BAND_24, home: 2442 },
+  wifi: { decoder: 'wifi-dsss', band: 'wifi', in: BAND_24, home: 2442 },
+  wifi5: { decoder: 'wifi-ofdm', band: 'wifi', occ: 'wifi5', in: BAND_5, home: 5180, needs5: true },
 };
-const PRESET_OF_DECODER = { 'off': 'scan', 'ble-adv': 'ble', 'ieee802154': 'z154', 'wifi-dsss': 'wifi', 'wifi-ofdm': 'wifi' };
+const at5GHz = () => Number($('#freq').value) >= 4900;
+const presetFor = decoder => decoder === 'off' ? (at5GHz() ? 'scan5' : 'scan')
+  : decoder === 'wifi-ofdm' ? (at5GHz() ? 'wifi5' : 'wifi')
+  : ({ 'ble-adv': 'ble', 'ieee802154': 'z154', 'wifi-dsss': 'wifi' })[decoder] || 'scan';
 const presetButtons = [...document.querySelectorAll('.preset')];
 const markPreset = name => { for (const b of presetButtons) b.setAttribute('aria-pressed', String(b.dataset.preset === name)); };
+
+// Which family is connected, for everything that depends on where a chip can receive.
+// Recordings are not retuned, so they make no claim; the simulator simulates an S3.
+const boardFamily = () => session.connected && !session.replay ? session.radio?.family ?? null : null;
+
+/** The 5 GHz presets and channel list are offered only to a board that receives there. */
+function updateBand() {
+  const family = boardFamily(), has5 = supports5GHz(family);
+  const why = has5 ? '' : family ? `The ${session.radio.deviceName || family} does not receive 5 GHz. An ESP32-C5 does.` : 'Needs a board that receives 5 GHz (the ESP32-C5). Connect one to use this.';
+  for (const b of presetButtons) if (PRESETS[b.dataset.preset]?.needs5) {
+    b.disabled = !has5;
+    b.title = has5 ? (b.dataset.preset === 'scan5' ? 'Decoder off, widest span over channels 36 to 48, Wi-Fi overlay and 5 GHz occupancy' : 'OFDM airtime decoder stepping the 5 GHz channels, Wi-Fi overlay and 5 GHz occupancy') : why;
+  }
+  for (const g of $('#chanJump').querySelectorAll('optgroup[data-band5]')) { g.disabled = !has5; g.label = has5 ? 'Wi‑Fi 5 GHz' : 'Wi‑Fi 5 GHz (needs an ESP32-C5)'; }
+
+  // Tuned somewhere this chip was not seen to receive: say so, since the firmware will not.
+  const mhz = Number($('#freq').value), ok = family ? receives(family, mhz) : null, note = $('#tuneRange');
+  note.hidden = ok !== false;
+  if (ok === false) note.textContent = `${mhz} MHz is outside where the ${session.radio.deviceName || family} has been measured to receive (${rangeText(family)}). The firmware accepts any frequency and cannot tell whether it locked, so what you see here may be noise only.`;
+  if (!held) markPreset(presetFor($('#decDecoder').value));
+}
+$('#freq').addEventListener('change', updateBand);
+setInterval(updateBand, 1000);       // the decoder's hop moves the frequency without an event
+
 function applyPreset(name) {
   const p = PRESETS[name];
   if (!p) return;
+  if (p.needs5 && !supports5GHz(boardFamily())) return;
   $('#bands').value = p.band;
-  $('#occband').value = p.band; occupancy.reset();
+  $('#occband').value = p.occ || p.band; occupancy.reset();
+  const now = Number($('#freq').value);
+  if (now < p.in[0] || now > p.in[1]) tuneTo(p.home);
   if (p.widest) {
     const rate = $('#rate'), top = String(Math.max(...[...rate.options].map(o => Number(o.value))));
     if (rate.value !== top) { rate.value = top; rate.dispatchEvent(new Event('change')); }
@@ -404,7 +477,7 @@ function updateTakeover() {
     rateLocked && 'The span is held at the lowest rate the decoder can use.',
   ].filter(Boolean).join(' ');
 }
-$('#decDecoder').addEventListener('change', () => { markPreset(PRESET_OF_DECODER[$('#decDecoder').value] || 'scan'); updateTakeover(); });
+$('#decDecoder').addEventListener('change', () => { markPreset(presetFor($('#decDecoder').value)); updateTakeover(); });
 $('#decAuto').addEventListener('change', updateTakeover);
 $('#decOptRate').addEventListener('change', updateTakeover);
 $('#tuneManual').addEventListener('click', () => {
