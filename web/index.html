@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.7.0">
+<link rel="stylesheet" href="css/style.css?v=1.8.0">
 </head>
 <body>
 <div class="wrap">
@@ -137,7 +137,7 @@
     <h2>Spectrum + waterfall</h2>
     <span class="paneltools">
       <span id="traceLegend" class="tracelegend" aria-label="Traces marked on the waterfall"></span>
-      <label class="inline" title="How much of the page the spectrum and waterfall take. They are always on, above both workspaces.">Size <select id="specSize"><option value="compact" selected>compact</option><option value="tall">tall</option></select></label>
+      <label class="inline" title="How much of the page the spectrum and waterfall take. They are always on, above both workspaces.">Size <select id="specSize"><option value="compact">compact</option><option value="normal" selected>normal</option><option value="tall">tall</option></select></label>
     </span>
   </div>
   <div class="holdbar" id="holdBar" role="status" hidden>
@@ -148,7 +148,7 @@
     </span>
   </div>
   <div class="specwrap" data-wf="normal">
-    <canvas id="spectrum" width="620" height="180" title="Click to tune here · Shift-click to place a marker (up to 2)"></canvas>
+    <canvas id="spectrum" width="620" height="180" title="Click to tune here · Shift-click to place a marker (up to 8)"></canvas>
     <div class="spechint viewfoot">
       <span>click to tune · shift-click for a marker · <span id="specreadout"></span><br><span id="markerreadout" class="markermath"></span></span>
       <span class="paneltools">
@@ -169,6 +169,23 @@
           <button id="emptySim">Try simulator</button>
         </div>
       </div>
+  </div>
+  <div class="markerbox">
+    <div class="logrow mkhead">
+      <h3 class="subhead">Markers</h3>
+      <span id="mkCount" class="hint"></span>
+      <button id="mkPeak" class="small" title="Place a marker on the strongest signal in the span. Press again for the next strongest.">Add at peak</button>
+      <button id="mkCentre" class="small" title="Place a marker at the centre of the span">Add at centre</button>
+      <button id="mkClear" class="small" disabled>Clear</button>
+      <button id="mkCsv" class="small" disabled title="Download the table as CSV">CSV</button>
+      <span id="mkEmpty" class="hint">Shift-click the spectrum to place a marker (up to 8); shift-click a marker to remove it. Two markers shade a range and measure the power in it.</span>
+    </div>
+    <div class="pktwrap mkwrap" id="mkWrap" hidden>
+      <table class="pkttable mktable">
+        <thead><tr><th>marker</th><th>frequency (MHz)</th><th>level</th><th title="The peak or max hold trace at this frequency, when Trace is set to a hold">hold</th><th>Δ frequency</th><th>Δ level</th><th>channel</th><th title="The marker the Δ columns are measured against">ref</th><th title="The two ends of the shaded range">range</th><th></th></tr></thead>
+        <tbody id="mkBody"></tbody>
+      </table>
+    </div>
   </div>
   <div class="stats">
   <div title="Real capture cadence — link-bound (~6/s on hardware at 8-bit; the simulator runs faster)"><div class="n" id="fps">—</div><div class="k">bursts / s</div></div>
@@ -370,6 +387,26 @@
     <button id="diagDownload" class="small" disabled>Download JSON</button>
     <span id="diagStatus" class="recstatus">Connect a board (or the simulator) first.</span>
   </div>
+  <h3 class="subhead selftesthead">Hardware self-test</h3>
+  <p class="hint">Runs a fixed sequence on the connected board and writes what it saw to one JSON file: capture rate at every
+    sample rate and where the time goes, a sweep of three 2.4 GHz and all 5 GHz Wi‑Fi channels, 5 GHz header decoding with the raw
+    captures kept as a recording, then Interrupt and Reset. <strong>It retunes the radio and reboots the board</strong>, and the page's
+    captures pause while it runs (about three minutes). On a board without 5 GHz the sweep still runs, to show it completes without errors.
+    The recording contains whatever was on the air, including other people's device addresses: share it privately, not in a public issue.</p>
+  <div class="logrow selftestrow">
+    <label class="inline" title="Used in the file names, e.g. xiao-esp32-c5">Board label <input type="text" id="stLabel" placeholder="xiao-esp32-c5" size="16"></label>
+    <label class="inline" title="Optional: the 5 GHz channel your own access point is on. The decode step then listens there instead of on the strongest channel of the sweep.">Your AP's 5 GHz channel <input type="number" id="stApChannel" min="36" max="165" placeholder="e.g. 44"></label>
+    <label class="inline" title="Optional: your access point's channel width, recorded in the file for comparison">width <select id="stApWidth"><option value="" selected>unknown</option><option value="20">20 MHz</option><option value="40">40 MHz</option><option value="80">80 MHz</option><option value="160">160 MHz</option></select></label>
+    <label class="inline check" title="Reset is the last step. Untick it to leave the board running."><input type="checkbox" id="stReset" checked> include Reset</label>
+  </div>
+  <div class="logrow">
+    <button id="stRun" class="small primary" disabled>Run self-test</button>
+    <button id="stCancel" class="small" hidden>Cancel</button>
+    <button id="stDownload" class="small" disabled>Download JSON</button>
+    <button id="stRecording" class="small" disabled>Download 5 GHz recording (.sigmf)</button>
+    <span id="stStatus" class="recstatus" role="status"></span>
+  </div>
+  <ul id="stSummary" class="stsummary"></ul>
   </div>
 </div>
 
@@ -414,6 +451,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.7.0"></script>
+<script type="module" src="js/app.js?v=1.8.0"></script>
 </body>
 </html>

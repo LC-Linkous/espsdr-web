@@ -504,10 +504,15 @@ export class EspSdr {
 
     const n = Math.max(nfft, Math.min(this.maxSamples, 16380));
     let bytes, captureUs, retries = 0;
+    // Where the time of one capture goes (ms), for the self-test: applying the controls, waiting
+    // for the board to capture and answer, reading the samples off the link, and the page's own DSP.
+    const timing = { setupMs: performance.now() - start, waitMs: 0, readMs: 0, dspMs: 0 };
     for (let attempt = 0; ; attempt++) {
+      const sent = performance.now();
       await this._cmd(`CAP${bits * 2} ${n} ${divider}`);
       try {
         const header = await this._line();
+        const answered = performance.now();
         if (header.startsWith('ERR')) throw new Error(header);
         const h = /^DATA (\d+) ([0-9a-fA-F]{1,8}) (\d+)$/.exec(header);
         if (!h || Number(h[1]) !== n) throw Object.assign(new Error('Bad capture header'), { code: 'DAMAGED' });
@@ -515,6 +520,7 @@ export class EspSdr {
         bytes = await this._read(need, performance.now() + 5000, 500);
         if (crc32(bytes) !== parseInt(h[2], 16)) throw Object.assign(new Error('Capture CRC mismatch'), { code: 'DAMAGED' });
         captureUs = Number(h[3]); retries = attempt;
+        timing.waitMs = answered - sent; timing.readMs = performance.now() - answered;
         break;
       } catch (e) {
         if (this.failed || !['TIMEOUT', 'DAMAGED'].includes(e.code)) throw e;
@@ -528,6 +534,7 @@ export class EspSdr {
 
     // Unpack to Float32 interleaved I/Q in -1..1. Q is negated to match the
     // ESPARGOS convention (spectrum orientation).
+    const dspStart = performance.now();
     const iq = new Float32Array(n * 2);
     if (bits === 8) {
       for (let j = 0; j < n; j++) {
@@ -549,7 +556,9 @@ export class EspSdr {
     const ps = spectrum(iq, nfft, { window: win, iqCorrect });
     let peak = 0;
     for (let j = 1; j < ps.length; j++) if (ps[j] > ps[peak]) peak = j;
+    timing.dspMs = performance.now() - dspStart;
     return {
+      timing,
       iq, spectrum: ps, fft: nfft, rate, bits,
       frequency: this.frequency, gain: g, bandwidth: bw,
       peakHz: this.frequency * 1e6 + (peak - nfft / 2) * rate / nfft,

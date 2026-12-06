@@ -546,10 +546,11 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 /* ---- Part 4: always-on spectrum, two workspaces, the packet dock ---------- */
 /* spectrum + waterfall: its own panel above both workspaces */
 .specpanel .panelhead h2, .dock .panelhead h2 { margin: 0; font-size: 15px; }
-.specwrap { position: relative; --spec-h: clamp(250px, 30vh, 380px); }
-.specwrap[data-size="tall"] { --spec-h: clamp(420px, 52vh, 720px); }
-.specwrap #spectrum { display: block; width: 100%; height: calc(var(--spec-h) * .55); }
-.specwrap #waterfall { display: block; width: 100%; height: calc(var(--spec-h) * .45); margin-top: 0; }
+.specwrap { position: relative; --spec-h: clamp(400px, 50vh, 640px); }
+.specwrap[data-size="compact"] { --spec-h: clamp(250px, 30vh, 380px); }
+.specwrap[data-size="tall"] { --spec-h: clamp(600px, 78vh, 1100px); }
+.specwrap #spectrum { display: block; width: 100%; height: calc(var(--spec-h) * .5); }
+.specwrap #waterfall { display: block; width: 100%; height: calc(var(--spec-h) * .5); margin-top: 0; }
 .specwrap[data-wf="tall"] #spectrum { height: calc(var(--spec-h) * .3); }
 .specwrap[data-wf="tall"] #waterfall { height: calc(var(--spec-h) * .7); }
 .specwrap[data-wf="only"] #spectrum { display: none; }
@@ -629,3 +630,25 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 button.linklike { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-align: left; }
 button.linklike:hover { text-decoration: underline; }
 @media (max-width: 1100px) { .tracespace { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- hardware self-test (Diagnostics tab) ---- */
+.selftesthead { margin-top: 18px; }
+.selftestrow { gap: 8px 18px; flex-wrap: wrap; margin-bottom: 8px; }
+.selftestrow input[type="text"], .selftestrow input[type="number"] { font-family: var(--mono); font-size: 13px; padding: 4px 8px; }
+.selftestrow input[type="number"] { width: 7em; }
+.stsummary { margin: 10px 0 0; padding-left: 20px; font-size: 14px; color: var(--text); }
+.stsummary:empty { display: none; }
+.stsummary li { margin: 2px 0; }
+
+/* ---- marker table (under the spectrum) ---- */
+.markerbox { margin-top: 8px; }
+.mkhead { gap: 6px 10px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
+.mkhead .subhead { margin: 0 6px 0 0; }
+.mkhead .hint { margin: 0; font-size: 13px; }
+.mkwrap { max-height: 260px; height: auto; resize: none; }
+.mktable td { vertical-align: middle; }
+.mktable .mkname { color: var(--green); font-weight: 700; }
+.mktable input[type="number"] { width: 9em; padding: 2px 6px; font-family: var(--mono); font-size: 12.5px; }
+.mktable .mkactions { display: flex; gap: 4px; justify-content: flex-end; }
+.mktable .mkactions button { padding: 1px 8px; font-size: 12px; font-weight: 400; }
+.mktable td:nth-child(5) { white-space: nowrap; }

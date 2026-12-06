@@ -2,6 +2,34 @@
 
 ## [Unreleased] — task-first layout
 
+### Markers and a taller spectrum
+
+- **Up to eight markers** (was two), numbered M1 to M8, with a **marker
+  table** under the spectrum: editable frequency, live level, held level,
+  difference to a reference marker, channel, and Tune / To peak / Remove.
+  *Add at peak* walks down the strongest signals; the table downloads as CSV
+  and markers are remembered between visits.
+- The **shaded range** and its power / SNR readout stay. With more than two
+  markers the Range boxes choose which two bound it.
+- Spectrum + waterfall **Size** gains a taller default (*normal*), with
+  *compact* (the previous size) and a larger *tall*; the two now share the
+  height equally.
+- New: `web/js/ui/markers.js`, `tests/markers_test.mjs`.
+
+### Hardware self-test
+
+- **Diagnostics tab → Run self-test**: a fixed sequence on the connected
+  board, written to one JSON file. Capture rate at every sample rate and
+  both sample depths with a per-capture time split (controls, waiting for
+  the board, reading the link, DSP); the same through the page's own loop;
+  a sweep of three 2.4 GHz and all 5 GHz Wi-Fi channels (it runs on boards
+  without 5 GHz too, to show the sweep completes without errors); OFDM
+  header decoding on one 5 GHz channel with up to 50 raw captures kept as a
+  SigMF recording; then Interrupt and Reset. It retunes the radio and
+  reboots the board.
+- `capture()` now returns `timing` (`setupMs`, `waitMs`, `readMs`, `dspMs`).
+- New: `web/js/ui/selftest.js`, `tests/selftest_test.mjs`.
+
 ### Workspaces, traces and the packet dock
 
 - **Spectrum + waterfall are always on**, in their own panel above

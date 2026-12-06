@@ -27,6 +27,8 @@ import { SigmfPlayer } from './device/player.js';
 import { initRecorder } from './ui/recorder.js';
 import { initPackets } from './ui/packets.js';
 import { initDiag } from './ui/diag.js';
+import { initSelfTest, runSelfTest } from './ui/selftest.js';
+import { initMarkers } from './ui/markers.js';
 import { $ } from './plot/dom.js';
 import { initConsole } from './ui/console.js';
 import { initTheme } from './ui/theme.js';
@@ -82,6 +84,7 @@ const spectrum = new SpectrumView($('#spectrum'), {
   display, log,
   onHover: t => { $('#specreadout').textContent = t; },
   onMarkers: t => { $('#markerreadout').textContent = t; },
+  onMarkerList: (ms, changed) => markerTable?.onList(ms, changed),
   onTune: mhz => {
     const f = Math.round(mhz);
     if (f === Number($('#freq').value)) return;
@@ -91,6 +94,8 @@ const spectrum = new SpectrumView($('#spectrum'), {
   },
 });
 const waterfall = new WaterfallView($('#waterfall'));
+let markerTable = null;
+markerTable = initMarkers({ spectrum, log, tune: mhz => tuneTo(Math.round(mhz)), bands: () => $('#bands').value, redraw: () => redrawHeld() });
 const iqView = new IqView($('#iq'));
 const timeView = new TimeView($('#timedomain'),
   () => ({ mode: $('#tdmode').value, window: Number($('#tdwin').value) }),
@@ -106,6 +111,7 @@ const recording = initRecorder({
   decoderActive: () => $('#decDecoder').value !== 'off',
 });
 const diag = initDiag({ log, session, settings, version: VERSION });
+let selfTest = null;              // set up further down, next to the link controls it borrows
 const board = initBoard({ session, log });
 // Recent captures, so a packet can be traced back to the burst it came from.
 const bursts = new BurstStore();
@@ -286,7 +292,7 @@ function setStatus(text, connected) {
   session.connected = connected;
   if (!connected) session.replay = false;
   recording.refresh();
-  diag.refresh();
+  diag.refresh(); selfTest?.refresh();
   $('#replayLoad').disabled = connected;
   // One source at a time: the bar shows either the three ways in, or Disconnect.
   for (const id of ['#connect', '#sim', '#replayLoad']) $(id).hidden = connected;
@@ -686,6 +692,31 @@ async function linkLost(radio, e) {
   await stop(true); setStatus('Disconnected: ' + e.message, false);
   return true;
 }
+
+// ---- hardware self-test (Diagnostics tab) ----
+// The page's loop is paused while the test owns the radio, except for the one
+// step that measures the loop itself. Afterwards the board's limits are read
+// again (the test resets it) and captures carry on with the page's settings.
+selfTest = initSelfTest({
+  log, session,
+  run: async (options, progress, cancelled) => {
+    const radio = session.radio, wasPaused = session.paused;
+    setPaused(true, true);
+    try {
+      return await runSelfTest({
+        radio, session, settings, options, progress, cancelled, version: VERSION,
+        pageRate: async seconds => {
+          const from = captureSeq, t0 = performance.now();
+          setPaused(false, true); await new Promise(r => setTimeout(r, seconds * 1000)); setPaused(true, true);
+          return { captures: captureSeq - from, seconds: +((performance.now() - t0) / 1000).toFixed(2), decoder: $('#decDecoder').value, windows: panes.layout };
+        },
+      });
+    } finally {
+      if (radio.failed) await linkLost(radio, radio.failed);
+      else if (session.radio === radio) { board.refresh(); renderQuick(); setPaused(wasPaused, true); }
+    }
+  },
+});
 
 // Interrupt: the soft way out of a stuck exchange. Leaves captures paused, the
 // way an interrupted program leaves you at a prompt.
