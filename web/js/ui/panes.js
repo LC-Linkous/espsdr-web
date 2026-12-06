@@ -18,12 +18,13 @@ const LAYOUTS = [1, 2, 4];
  * @param store      hidden element holding the `.viewblock[data-view][data-label]` blocks
  * @param opts.key       localStorage key for the remembered layout
  * @param opts.defaults  view key for each window, in window order
+ * @param opts.layout    how many windows to start with when nothing is remembered
  * @param opts.onChange  called with the layout (1, 2 or 4) after any layout or view change
  */
-export function createPanes(container, store, { key = 'panes', defaults = [], onChange = () => {} } = {}) {
+export function createPanes(container, store, { key = 'panes', defaults = [], layout = 1, onChange = () => {} } = {}) {
   const blocks = new Map([...store.querySelectorAll('.viewblock')].map(b => [b.dataset.view, b]));
   const keys = [...blocks.keys()];
-  const st = { layout: 1, views: [0, 1, 2, 3].map(i => blocks.has(defaults[i]) ? defaults[i] : keys[i % keys.length]) };
+  const st = { layout: LAYOUTS.includes(layout) ? layout : 1, views: [0, 1, 2, 3].map(i => blocks.has(defaults[i]) ? defaults[i] : keys[i % keys.length]) };
   try {
     const s = JSON.parse(localStorage.getItem(key) || 'null');
     if (s && LAYOUTS.includes(s.layout) && Array.isArray(s.views)) {
@@ -83,6 +84,12 @@ export function createPanes(container, store, { key = 'panes', defaults = [], on
 
   function setLayout(n) { if (LAYOUTS.includes(n) && n !== st.layout) { st.layout = n; build(); } }
 
+  /** Hand every view back to the store and empty the windows, e.g. while another workspace borrows some views. */
+  function park() {
+    for (const b of blocks.values()) store.appendChild(b);
+    container.replaceChildren();
+  }
+
   build();
-  return { get layout() { return st.layout; }, viewOf: i => st.views[i], setLayout, setView, ensure };
+  return { get layout() { return st.layout; }, viewOf: i => st.views[i], setLayout, setView, ensure, park, refresh: build, block: k => blocks.get(k) || null };
 }

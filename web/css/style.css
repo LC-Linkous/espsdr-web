@@ -542,3 +542,90 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 .preset:disabled { opacity: .45; cursor: not-allowed; }
 .decnote { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
 #iqreadout { min-height: 2.8em; }
+
+/* ---- Part 4: always-on spectrum, two workspaces, the packet dock ---------- */
+/* spectrum + waterfall: its own panel above both workspaces */
+.specpanel .panelhead h2, .dock .panelhead h2 { margin: 0; font-size: 15px; }
+.specwrap { position: relative; --spec-h: clamp(250px, 30vh, 380px); }
+.specwrap[data-size="tall"] { --spec-h: clamp(420px, 52vh, 720px); }
+.specwrap #spectrum { display: block; width: 100%; height: calc(var(--spec-h) * .55); }
+.specwrap #waterfall { display: block; width: 100%; height: calc(var(--spec-h) * .45); margin-top: 0; }
+.specwrap[data-wf="tall"] #spectrum { height: calc(var(--spec-h) * .3); }
+.specwrap[data-wf="tall"] #waterfall { height: calc(var(--spec-h) * .7); }
+.specwrap[data-wf="only"] #spectrum { display: none; }
+.specwrap[data-wf="only"] #waterfall { height: var(--spec-h); }
+.specpanel .stats { margin-top: 8px; }
+.specpanel .paneltools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.specpanel .paneltools select { padding: 2px 6px; font-family: var(--mono); font-size: 12px; }
+.tracelegend { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-family: var(--mono); font-size: 12px; }
+.tracelegend .hint { margin: 0; font-size: 12px; font-family: var(--sans, inherit); }
+.legenditem { display: inline-flex; align-items: center; gap: 5px; }
+
+/* the letter of a trace: white on its colour, always with the letter */
+.tracekey { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5em; height: 1.5em; padding: 0 4px; border-radius: 4px; color: #fff; font: 700 12px var(--mono); text-shadow: 0 0 2px rgba(0,0,0,.55); }
+.tracekey[data-trace="B"] { color: #1a1200; text-shadow: none; }
+
+/* workspace switch */
+.plotarea { margin-top: 14px; }
+.workhead { gap: 10px 18px; flex-wrap: wrap; justify-content: flex-start; }
+.wsswitch, .docktabs { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.wsswitch button, .docktabs button { border: 0; border-radius: 0; padding: 5px 16px; font-weight: 600; background: transparent; color: var(--muted); }
+.wsswitch button[aria-selected="true"], .docktabs button[aria-selected="true"] { background: var(--accent-dim); color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.workhead .winhint { flex: 1 1 320px; }
+.pane #levelView, .pane #heardView { display: block; width: 100%; height: calc(var(--pane-h) - 62px); }
+.pane [data-view="heard"] #heardView { height: calc(var(--pane-h) - 28px); }
+/* a view on Selection: marked, so it is not mistaken for the live capture */
+.viewblock[data-source="selected"] canvas { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+.viewblock[data-source="selected"] .viewtools label:first-child { color: var(--accent); }
+
+/* Trace workspace */
+.tracespace { display: grid; grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); gap: 14px; align-items: start; }
+.tracecols { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tracecols[data-count="0"], .tracecols[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+.tracecols[data-count="1"] .tracecard { max-width: 560px; }
+.traceempty { border: 1px dashed var(--line-strong); border-radius: 10px; padding: 28px 24px; color: var(--muted); max-width: 70ch; }
+.traceempty .emptytitle { margin: 0 0 6px; font-weight: 700; color: var(--text); }
+.traceempty p { margin: 0; font-size: 14px; }
+.tracecard { min-width: 0; border: 1px solid var(--line); border-top: 3px solid var(--trace); border-radius: 10px; padding: 8px 10px 10px; background: var(--bg-2); }
+.tracecard[data-mode="pinned"] { border-style: solid dashed dashed dashed; }
+.tracehead { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.tracewho { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px var(--mono); }
+.tracetools { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-bottom: 6px; }
+.tracetools button, .tracehead button { padding: 2px 9px; font-size: 12px; font-weight: 400; }
+.traceiq { display: block; width: 100%; height: clamp(170px, 22vh, 260px); border-radius: 6px; }
+.traceenv { display: block; width: 100%; height: 34px; margin-top: 4px; background: var(--panel); border-radius: 4px; }
+.traceread { margin-top: 6px; min-height: 2.8em; }
+.traceheard { font: 12px var(--mono); color: var(--faint); }
+.tracecompare { display: grid; gap: 10px; min-width: 0; }
+.tracecompare .viewblock { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.tracecompare .viewblock::before { content: attr(data-label); display: block; font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+.tracecompare #levelView { display: block; width: 100%; height: clamp(170px, 22vh, 260px); }
+.tracecompare #heardView { display: block; width: 100%; height: clamp(110px, 14vh, 180px); }
+
+/* the packet dock */
+.dock { margin-top: 14px; }
+.dockhead { flex-wrap: wrap; gap: 8px 16px; justify-content: flex-start; }
+.dockhead .paneltools { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dockhead .paneltools select { padding: 5px 8px; font-size: 13px; }
+.dock #decCounters { margin: 8px 0 6px; min-height: 1.4em; }
+.dock #pktEmpty, .dock #devEmpty { margin: 0 0 8px; font-size: 14px; }
+.dock .pktwrap { max-height: none; height: 300px; min-height: 120px; resize: vertical; }
+.selstate { font: 12px var(--mono); color: var(--faint); }
+.selstate.on { color: var(--accent); }
+.tracechips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.tracechip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 3px; border-radius: 999px; font: 400 12px var(--mono); }
+.tracechip .x { color: var(--faint); font-size: 14px; line-height: 1; }
+/* rows that belong to a traced device carry its colour at the left edge */
+.pkttable tbody tr[data-trace] td:first-child { box-shadow: inset 4px 0 0 var(--trace-row); }
+.pkttable tbody tr[data-trace="A"] { --trace-row: #3b82f6; }
+.pkttable tbody tr[data-trace="B"] { --trace-row: #f59e0b; }
+.pkttable tbody tr[data-trace="C"] { --trace-row: #10b981; }
+.pkttable tbody tr[data-trace="D"] { --trace-row: #d946ef; }
+.pkttable tbody tr.pkt.selected td { background: var(--accent-dim); }
+.devtable td { vertical-align: middle; }
+.devtable td:first-child { display: flex; align-items: center; gap: 4px; }
+.devtable td:first-child button { padding: 1px 8px; font-size: 12px; font-weight: 400; }
+.devspark { display: block; width: 140px; height: 20px; }
+button.linklike { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-align: left; }
+button.linklike:hover { text-decoration: underline; }
+@media (max-width: 1100px) { .tracespace { grid-template-columns: minmax(0, 1fr); } }

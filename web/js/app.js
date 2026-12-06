@@ -45,6 +45,9 @@ import { Stats } from './plot/stats.js';
 import { Cal } from './plot/cal.js';
 import { BANDS } from './plot/bands.js';
 import { createPanes } from './ui/panes.js';
+import { DeviceBook, deviceKey } from './ui/devices.js';
+import { TraceSet } from './ui/traces.js';
+import { initTracePanel, TRACE_STYLE } from './ui/tracepanel.js';
 
 // The console owns the log; sendCommand and describeSession are defined further
 // down (function declarations), and are only called once the page is running.
@@ -107,14 +110,21 @@ const board = initBoard({ session, log });
 // Recent captures, so a packet can be traced back to the burst it came from.
 const bursts = new BurstStore();
 let held = null;                 // { seq, frame, packet } while the views are frozen on one burst
+// Who has been heard, and the up-to-four things being followed (drawn by ui/tracepanel.js).
+const book = new DeviceBook(), traces = new TraceSet();
+let tracePanel = null;
+let selectedFrame = null;         // the selected packet's burst, held here so it outlives the burst memory
 
 const packets = initPackets({
   log, session,
   bursts: {
-    has: seq => bursts.has(seq), hold: (seq, p) => holdBurst(seq, p), release: () => releaseBurst(),
+    has: seq => bursts.has(seq), keep: seq => bursts.keep(seq), hold: (seq, p) => holdBurst(seq, p), release: () => releaseBurst(),
     save: (seq, p) => saveBurst(seq, p), clear: () => bursts.clear(), held: () => held?.seq ?? null,
   },
-  onPacket: p => { if (iqMode() === 'packet' && !held) drawPacketIq(p); },
+  onPacket: (p, passes) => { tracePanel.onPacket(p); if (passes && !held && !packets.selected()) refreshSelection(); },
+  onSelect: p => { selectedFrame = p ? bursts.get(p.burst) : null; if (!held) refreshSelection(); },
+  traceOf: p => tracePanel.letterOf(p),
+  extraActions: p => tracePanel.actionsFor(p),
   rates: () => [...$('#rate').options].map(o => Number(o.value)),
   onResult: ({ seq, interesting, packets: n }) => { recording.onDecode(seq, interesting); if (n) bursts.keep(seq); },
   setFrequency: mhz => { $('#freq').value = mhz; updateBand(); },
@@ -124,17 +134,47 @@ const packets = initPackets({
     return true;
   },
 });
+tracePanel = initTracePanel({
+  book, traces, log,
+  frameOf: p => bursts.get(p.burst),
+  latestOf: key => packets.latestWhere(p => deviceKey(p) === key),
+  hold: (p, frame) => holdBurst(p.burst, p, frame),
+  save: (p, frame) => saveBurst(p.burst, p, frame),
+  tick: (p, letter, lane) => tickPacket(p, letter, lane),
+  filter: () => $('#pktFilter').value,
+  showPackets: text => { packets.setFilter(text); setDockTab('packets'); },
+  rebuildPackets: () => packets.rebuild(),
+  t0: () => packets.t0(),
+});
+
+// ---- waterfall ticks: which row a capture landed on ----
+// A packet is decoded after its capture has been drawn (or just before), so
+// the page remembers which capture each waterfall row is and marks it after.
+const wfRows = [], pendingTicks = [];
+let wfCount = 0;
+function tickPacket(p, letter, lane = 0) {
+  const last = wfRows[wfRows.length - 1];
+  if (!last || last.seq < p.burst) { pendingTicks.push({ p, letter, lane }); if (pendingTicks.length > 64) pendingTicks.shift(); return; }
+  if (wfRows[0].seq > p.burst) return;                       // scrolled out of what is remembered
+  const row = wfRows.find(r => r.seq >= p.burst);              // a capture that was not drawn marks the next row that was
+  waterfall.tick(wfCount - row.row, TRACE_STYLE[letter].color, lane);
+}
+function noteRow(seq) {
+  if (seq == null) return;
+  wfRows.push({ seq, row: ++wfCount }); if (wfRows.length > 1500) wfRows.shift();
+  for (const t of pendingTicks.splice(0)) tickPacket(t.p, t.letter, t.lane);
+}
 
 /** Draw one capture frame into every view (phase 2 routes recorder + decoder through here too). */
-function render({ bins, center, rate, iq }) {
+function render({ bins, center, rate, iq, seq }) {
   const d = display();
   // The history views always follow the live captures.
-  waterfall.push(bins, d.floor, d.range);
+  waterfall.push(bins, d.floor, d.range); noteRow(seq);
   occupancy.push(bins, center, rate);
   // The per-capture views stay on the held burst while one is held.
   if (held) return;
   spectrum.draw(bins, center, rate);
-  if (iq) { if (iqMode() !== 'packet') iqView.draw(iq); timeView.draw(iq, rate); }
+  if (iq) { if (iqMode() !== 'packet') iqView.draw(iq); if (tdSource() !== 'selected') timeView.draw(iq, rate); }
 }
 
 // ---- holding one burst ----
@@ -148,8 +188,7 @@ function drawHeld() {
 }
 const redrawHeld = () => { if (held) requestAnimationFrame(drawHeld); };
 
-function holdBurst(seq, packet) {
-  const frame = bursts.keep(seq);
+function holdBurst(seq, packet, frame = bursts.keep(seq)) {
   if (!frame) return false;
   held = { seq, frame, packet };
   const what = packet ? [packet.type, packet.addr, packet.channel != null && `channel ${packet.channel}`].filter(Boolean).join(' · ') : '';
@@ -166,18 +205,20 @@ function releaseBurst() {
   $('#holdBar').hidden = true;
   spectrum.avg = null;             // do not carry the held burst into the live average
   packets.released();
-  if (iqMode() === 'packet') refreshPacketIq();
+  refreshSelection();
   log('[hold] back to live');
 }
 
 // ---- I/Q scatter: the whole capture, or one packet's own samples ----
-// In "packet only" mode the scatter shows the packet that is held, or else the
-// newest packet that passes the Packets filter: filter the table to one
-// address and the scatter is that device's packets and nothing else.
-const iqMode = () => $('#iqMode').value;
+// On "Selection" the scatter and the time domain show one packet: the one
+// held, else the one selected in the dock, else the newest that passes the
+// dock's filter. Filter to one address and they follow that device alone.
+const iqMode = () => $('#iqMode').value, tdSource = () => $('#tdSource').value;
+const selectionPacket = () => held?.packet || packets.selected() || packets.latestMatching();
 const RAW_IQ_NOTE = $('#iqreadout').textContent;
+const frameFor = p => p === packets.selected() && selectedFrame ? selectedFrame : bursts.get(p.burst);
 function drawPacketIq(p) {
-  const frame = bursts.get(p.burst), r = frame && packetSamples(frame, p);
+  const frame = frameFor(p), r = frame && packetSamples(frame, p);
   if (!r) return false;
   iqView.draw(r.iq);
   const who = [p.type, p.addr && p.addr !== '—' ? p.addr : null].filter(Boolean).join(' · ');
@@ -188,23 +229,36 @@ function drawPacketIq(p) {
 }
 function refreshPacketIq() {
   if (iqMode() !== 'packet') { $('#iqreadout').textContent = RAW_IQ_NOTE; redrawHeld(); return; }
-  const p = held?.packet || packets.latestMatching();
+  const p = selectionPacket();
   if (p && drawPacketIq(p)) return;
   iqView.draw(new Float32Array(0));
   $('#iqreadout').textContent = $('#decDecoder').value === 'off'
-    ? 'Packet only: turn a decoder on. The scatter then shows each decoded packet by itself.'
-    : 'Packet only: waiting for a packet that passes the Packets filter.';
+    ? 'Selection: turn a decoder on. The scatter then shows each decoded packet by itself.'
+    : 'Selection: waiting for a packet that passes the dock\'s filter.';
 }
-$('#iqMode').addEventListener('change', refreshPacketIq);
-$('#pktFilter').addEventListener('input', () => { if (iqMode() === 'packet' && !held) refreshPacketIq(); });
-$('#pktClear').addEventListener('click', () => { if (iqMode() === 'packet') refreshPacketIq(); });
-$('#decDecoder').addEventListener('change', () => { if (iqMode() === 'packet' && !held) refreshPacketIq(); });
+function refreshSelectionTime() {
+  if (tdSource() !== 'selected' || held) return;
+  const p = selectionPacket(), frame = p && frameFor(p);
+  if (frame) { timeView.draw(frame.iq, frame.rate); return; }
+  const c = $('#timedomain'); c.getContext('2d').clearRect(0, 0, c.width, c.height);
+  $('#tdreadout').textContent = $('#decDecoder').value === 'off' ? 'Selection: turn a decoder on. This view then shows the capture each packet came from.' : 'Selection: waiting for a packet that passes the dock\'s filter.';
+}
+function refreshSelection() {
+  $('#iq').closest('.viewblock').dataset.source = iqMode() === 'packet' ? 'selected' : 'live';
+  $('#timedomain').closest('.viewblock').dataset.source = tdSource() === 'selected' ? 'selected' : 'live';
+  if (iqMode() === 'packet') refreshPacketIq();
+  refreshSelectionTime();
+}
+$('#tdSource').addEventListener('change', refreshSelection);
+$('#iqMode').addEventListener('change', () => { refreshPacketIq(); refreshSelection(); });
+$('#pktClear').addEventListener('click', () => { tracePanel.clear(); refreshSelection(); });
+$('#decDecoder').addEventListener('change', () => { if (!held) refreshSelection(); });
+for (const ev of ['input', 'filterset']) $('#pktFilter').addEventListener(ev, () => tracePanel.renderDevices());
 
 // One burst as a SigMF archive: the same format as a recording, so it replays
 // here (Open recording…) and opens in numpy, GNU Radio or inspectrum.
 let burstUrl = null;
-function saveBurst(seq, packet) {
-  const frame = bursts.get(seq);
+function saveBurst(seq, packet, frame = bursts.get(seq)) {
   if (!frame) { log('⚠ [hold] that burst is no longer in memory'); return; }
   try {
     const rec = new SigmfRecorder();
@@ -307,7 +361,7 @@ async function loop() {
       recording.push(cap);          // copies into int8/int16
       // The decoder takes over cap.iq's buffer (zero-copy transfer), so the
       // deferred draw gets its own small copy of the samples it needs.
-      latestFrame = { bins: cap.spectrum, center: cap.frequency, rate: cap.rate, iq: cap.iq.slice() };
+      latestFrame = { bins: cap.spectrum, center: cap.frequency, rate: cap.rate, iq: cap.iq.slice(), seq: cap.seq };
       {
         // Remember it for a while: if the decoder finds a packet in it, the burst can be shown or saved.
         const { iq: _iq, spectrum: _bins, ...meta } = cap;
@@ -330,7 +384,7 @@ async function loop() {
 }
 
 async function start(useSim, player = null) {
-  releaseBurst(); bursts.clear(); cadence = null; lastCapT = null;
+  releaseBurst(); bursts.clear(); cadence = null; lastCapT = null; wfRows.length = 0; pendingTicks.length = 0;
   if (session.radio) await stop(true);
   session.simulated = useSim;
   session.replay = !!player;
@@ -494,13 +548,55 @@ initTheme($('#themeToggle'));
 // Each window shows one view; the choice and the layout are remembered.
 const winButtons = [...document.querySelectorAll('[data-layout]')];
 const panes = createPanes($('#panes'), $('#viewStore'), {
-  key: 'espsdr-web.windows',
-  defaults: ['specwf', 'occ', 'time', 'iq'],
-  onChange: layout => { for (const b of winButtons) b.setAttribute('aria-pressed', String(Number(b.dataset.layout) === layout)); redrawHeld(); },
+  key: 'espsdr-web.windows2',
+  defaults: ['time', 'iq', 'occ', 'level'], layout: 2,
+  onChange: layout => { for (const b of winButtons) b.setAttribute('aria-pressed', String(Number(b.dataset.layout) === layout)); redrawHeld(); requestAnimationFrame(() => { if (!held) refreshSelection(); tracePanel?.redraw(); }); },
 });
 for (const b of winButtons) b.addEventListener('click', () => panes.setLayout(Number(b.dataset.layout)));
-// Turning a decoder on brings the packet table on screen beside the plots.
-$('#decDecoder').addEventListener('change', () => { if ($('#decDecoder').value !== 'off') panes.ensure('pkt'); });
+
+// ---- two workspaces over the same dock ----
+// Windows: the general views in 1, 2 or 4 windows. Trace: up to four traced
+// packets side by side with the two comparison plots. Traces, the selection
+// and the dock carry across; the comparison plots have one canvas each, so
+// they move to whichever workspace is showing.
+const remember = (key, value) => { try { localStorage.setItem(key, value); } catch { /* not remembered, still works */ } };
+const recall = key => { try { return localStorage.getItem(key); } catch { return null; } };
+function setWorkspace(ws) {
+  const trace = ws === 'trace';
+  $('#wsWindows').setAttribute('aria-selected', String(!trace)); $('#wsWindows').tabIndex = trace ? -1 : 0;
+  $('#wsTrace').setAttribute('aria-selected', String(trace)); $('#wsTrace').tabIndex = trace ? 0 : -1;
+  $('#panesWrap').hidden = trace; $('#traceSpace').hidden = !trace; $('#winSel').hidden = trace;
+  $('#workHint').innerHTML = trace
+    ? 'Each trace shows one packet by itself. A trace follows a device\'s newest packet, or stays on one; several traces can be on the same device.'
+    : 'Each window shows one view; on <em>Selection</em> a view follows the packet selected in the dock.';
+  if (trace) { panes.park(); $('#traceCompare').append(panes.block('level'), panes.block('heard')); }
+  else panes.refresh();
+  remember('espsdr-web.workspace', trace ? 'trace' : 'windows');
+  requestAnimationFrame(() => { tracePanel.redraw(); if (!held) refreshSelection(); redrawHeld(); });
+}
+$('#wsWindows').addEventListener('click', () => setWorkspace('windows'));
+$('#wsTrace').addEventListener('click', () => setWorkspace('trace'));
+
+// ---- the packet dock: Packets and Devices tabs, collapsible ----
+function setDockTab(tab) {
+  const dev = tab === 'devices';
+  $('#dockTabDevices').setAttribute('aria-selected', String(dev)); $('#dockTabDevices').tabIndex = dev ? 0 : -1;
+  $('#dockTabPackets').setAttribute('aria-selected', String(!dev)); $('#dockTabPackets').tabIndex = dev ? -1 : 0;
+  $('#dockDevices').hidden = !dev; $('#dockPackets').hidden = dev;
+  remember('espsdr-web.docktab', dev ? 'devices' : 'packets');
+  tracePanel.renderDevices();
+}
+$('#dockTabPackets').addEventListener('click', () => setDockTab('packets'));
+$('#dockTabDevices').addEventListener('click', () => setDockTab('devices'));
+function setDockOpen(open) {
+  $('#dockBody').hidden = !open;
+  $('#dockCollapse').textContent = open ? 'Collapse' : 'Expand'; $('#dockCollapse').setAttribute('aria-expanded', String(open));
+  remember('espsdr-web.dock', open ? 'open' : 'closed');
+}
+$('#dockCollapse').addEventListener('click', () => setDockOpen($('#dockBody').hidden));
+setDockTab(recall('espsdr-web.docktab') === 'devices' ? 'devices' : 'packets');
+setDockOpen(recall('espsdr-web.dock') !== 'closed');
+setWorkspace(recall('espsdr-web.workspace') === 'trace' ? 'trace' : 'windows');
 $('#rate').addEventListener('change', () => { spectrum.reset(); packets.refreshHint(); log(`span → ${Number($('#rate').value) / 1e6} MHz`); });
 $('#bw').addEventListener('change', () => log(`analog filter → ${$('#bw').value === 'auto' ? 'auto' : $('#bw').value + ' MHz'}`));
 $('#win').addEventListener('change', () => { spectrum.reset(); log(`FFT window → ${$('#win').selectedOptions[0].textContent}`); });
@@ -642,12 +738,14 @@ function renderWaterfallInfo() {
   el.textContent = `waterfall: ${rows} captures on screen, about ${secs >= 90 ? (secs / 60).toFixed(1) + ' min' : Math.round(secs) + ' s'} of history at ${(1 / cadence).toFixed(1)} captures/s`;
 }
 function applyWaterfall() {
-  $('#waterfall').closest('.viewblock').dataset.wf = $('#wfSize').value;
+  const wrap = $('#waterfall').closest('.specwrap');
+  wrap.dataset.wf = $('#wfSize').value; wrap.dataset.size = $('#specSize').value;
   waterfall.rowPx = Number($('#wfRow').value) || 1;
   renderWaterfallInfo(); redrawHeld();
 }
 $('#wfSize').addEventListener('change', applyWaterfall);
 $('#wfRow').addEventListener('change', applyWaterfall);
+$('#specSize').addEventListener('change', applyWaterfall);
 applyWaterfall();
 setInterval(renderWaterfallInfo, 1000);
 

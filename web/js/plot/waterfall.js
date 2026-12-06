@@ -88,6 +88,22 @@ export class WaterfallView {
     ctx.drawImage(this.rowCanvas, 0, 0);
   }
 
+  /**
+   * A small coloured tick at the left edge of a row already on screen:
+   * `rowsAgo` captures back from the newest (0 = the top row). Painted into
+   * the bitmap, so it scrolls away with the capture it marks. `lane` shifts
+   * it right, so ticks of different traces on one capture sit side by side.
+   */
+  tick(rowsAgo, color, lane = 0) {
+    const { canvas, ctx } = this;
+    const dpr = window.devicePixelRatio || 1, rowH = Math.max(1, Math.round(dpr * this.rowPx));
+    const y = rowsAgo * rowH, h = Math.max(rowH, Math.round(3 * dpr)), w = Math.round(12 * dpr);
+    if (y >= canvas.height) return;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = color; ctx.fillRect(lane * (w + Math.round(2 * dpr)), y, w, h);
+    ctx.restore();
+  }
+
   /** A mark: a magenta row with its label, painted into the bitmap. */
   mark(label) {
     this.fit();

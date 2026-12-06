@@ -1,9 +1,10 @@
 'use strict';
 
 /*
- * packets.js — the Decoder panel: decoder choice, the auto tune/hop control,
- * the live counters, the packet table (text filter, click a row for its
- * fields and bytes), and export (JSON by default, pcap as a choice). Decoding itself runs in the Web Worker (js/decode/worker.js);
+ * packets.js — the decoder and the dock's Packets tab: decoder choice, the
+ * auto tune/hop control, the live counters, the packet table (text filter;
+ * click a row to select it and see its fields and bytes), the selection the
+ * "Selection" views follow, and export (JSON by default, pcap as a choice). Decoding itself runs in the Web Worker (js/decode/worker.js);
  * this module owns the worker and never blocks the capture loop: if a frame
  * arrives while the worker is busy, only the newest waiting frame is kept.
  */
@@ -60,7 +61,7 @@ export function preferredRate(decoder, rates) {
 
 const NO_BURSTS = { has: () => false, hold: () => false, release() {}, save() {}, clear() {}, held: () => null };
 
-export function initPackets({ log, session, setFrequency, setRate, rates = () => [], onResult = () => {}, bursts = NO_BURSTS, onPacket = () => {} }) {
+export function initPackets({ log, session, setFrequency, setRate, rates = () => [], onResult = () => {}, bursts = NO_BURSTS, onPacket = () => {}, onSelect = () => {}, traceOf = () => null, extraActions = () => [] }) {
   // RSSI is a relative dBFS level; Cal shows it as dBm when calibrated.
   const fmtLevel = v => Cal.format(v);
   const ui = {
@@ -69,12 +70,14 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     filter: $('#pktFilter'), shown: $('#pktShown'),
     clear: $('#pktClear'), format: $('#pktFormat'), export: $('#pktExport'), pause: $('#pktPause'),
     holdNext: $('#pktHoldNext'), note: $('#decNote'), freq: $('#freq'),
+    selection: $('#pktSelection'), follow: $('#pktFollow'),
   };
   const state = {
     decoder: 'off', packets: [], shown: 0, paused: false,
     bursts: 0, detections: 0, valid: 0, crcFails: 0, truncated: 0,
     busy: false, pending: null, seq: 0, t0: null,
     hopI: 0, lastHop: 0, airByRate: new Map(), filter: '', open: 0, heldPacket: null, holdNext: false, autoPaused: false,
+    selected: null,        // the packet the Selection views stay on; null = follow the newest that passes the filter
   };
 
   const worker = new Worker(new URL('../decode/worker.js', import.meta.url), { type: 'module' });
@@ -152,6 +155,8 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
       b.addEventListener('click', e => { e.stopPropagation(); fn(); });
       actions.appendChild(b); return b;
     };
+    // Tracing: follow this device, or keep this very packet in a trace of its own.
+    for (const a of extraActions(p)) { const b = button(a.text, a.run); b.disabled = !!a.disabled; if (a.title) b.title = a.title; }
     if (isHeld) button('Back to live', () => bursts.release());
     else button('Show this burst in the views', () => hold(p));
     button('Save burst I/Q (.sigmf)', () => bursts.save(p.burst, p));
@@ -196,6 +201,20 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     if (state.autoPaused) setPaused(false); else rebuild();
   }
 
+  // ---- the selection ----
+  // One packet the "Selection" views (I/Q scatter, time domain) stay on.
+  // Nothing selected means they follow the newest packet that passes the filter.
+  const describe = p => [p.type, p.addr && p.addr !== '—' ? p.addr : null, p.channel != null ? `ch ${p.channel}` : null].filter(Boolean).join(' · ');
+  function select(p) {
+    state.selected = p || null;
+    if (p) bursts.keep?.(p.burst);
+    ui.selection.textContent = p ? `Selection: ${describe(p)} at ${(p.t - state.t0).toFixed(1)} s` : 'Selection: the newest packet' + (state.filter ? ' that passes the filter' : '');
+    ui.selection.classList.toggle('on', !!p);
+    ui.follow.hidden = !p;
+    for (const r of ui.body.children) if (r._packet) r.classList.toggle('selected', r._packet === state.selected);
+    onSelect(state.selected);
+  }
+
   function toggleRow(tr, p) {
     const next = tr.nextElementSibling;
     if (next && next.classList.contains('pkt-detail')) { next.remove(); state.open--; tr.classList.remove('open'); tr.setAttribute('aria-expanded', 'false'); return; }
@@ -208,11 +227,13 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   function makeRow(p, cells) {
     const tr = document.createElement('tr');
     for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }
-    tr.className = (p.crcOk ? 'pkt' : 'pkt pkt-bad') + (state.heldPacket === p ? ' held' : '');
+    tr.className = (p.crcOk ? 'pkt' : 'pkt pkt-bad') + (state.heldPacket === p ? ' held' : '') + (state.selected === p ? ' selected' : '');
     tr._packet = p;
+    const letter = traceOf(p); if (letter) tr.dataset.trace = letter;   // tinted with its trace's colour
     tr.tabIndex = 0; tr.setAttribute('aria-expanded', 'false');
-    tr.addEventListener('click', () => toggleRow(tr, p));
-    tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleRow(tr, p); } });
+    const pick = () => { const opening = !tr.classList.contains('open'); if (opening) select(p); toggleRow(tr, p); };
+    tr.addEventListener('click', pick);
+    tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
     return tr;
   }
 
@@ -243,7 +264,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     if (state.packets.length > MAX_KEPT) state.packets.shift();
     const passes = matches(cellsFor(p));
     if (state.holdNext && passes && bursts.has(p.burst)) { armHoldNext(false); hold(p); }
-    if (passes) onPacket(p);            // e.g. the I/Q scatter in "packet only" mode
+    onPacket(p, passes);                // the device list and traces see every packet; the Selection views only those that pass
     if (state.paused) return;
     ui.empty.hidden = true;
     const cells = cellsFor(p);
@@ -327,10 +348,14 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     state.packets = []; state.bursts = 0; state.detections = 0; state.valid = 0;
     state.crcFails = 0; state.truncated = 0; state.t0 = null; state.airByRate.clear();
     state.open = 0; ui.body.replaceChildren(); ui.empty.hidden = false; shownNote(); counters();
-    armHoldNext(false); bursts.release(); bursts.clear();
+    armHoldNext(false); bursts.release(); bursts.clear(); select(null);
   });
+  ui.follow.addEventListener('click', () => select(null));
 
-  ui.filter.addEventListener('input', () => { state.filter = ui.filter.value.trim().toLowerCase(); rebuild(); });
+  const applyFilter = () => { state.filter = ui.filter.value.trim().toLowerCase(); rebuild(); if (!state.selected) select(null); };
+  ui.filter.addEventListener('input', applyFilter);
+  /** Set the filter text from code (the Devices tab's "show its packets"). */
+  function setFilter(text) { ui.filter.value = text; applyFilter(); ui.filter.dispatchEvent(new Event('filterset')); }
 
   let lastUrl = null;
   ui.export.addEventListener('click', () => {
@@ -361,14 +386,16 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   });
 
   counters();
-  /** The newest packet that passes the table filter and whose burst is still in memory, or null. */
-  function latestMatching() {
+  /** The newest packet for which `ok(p)` holds and whose burst is still in memory, or null. */
+  function latestWhere(ok) {
     for (let i = state.packets.length - 1; i >= 0; i--) {
       const p = state.packets[i];
-      if (bursts.has(p.burst) && matches(cellsFor(p))) return p;
+      if (bursts.has(p.burst) && ok(p)) return p;
     }
     return null;
   }
+  /** The newest packet that passes the table filter and whose burst is still in memory, or null. */
+  const latestMatching = () => latestWhere(p => matches(cellsFor(p)));
 
-  return { push, refreshHint: counters, released, latestMatching };
+  return { push, refreshHint: counters, released, latestMatching, latestWhere, rebuild, select, selected: () => state.selected, setFilter, hold, count: () => state.packets.length, t0: () => state.t0 };
 }

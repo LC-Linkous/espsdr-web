@@ -2,6 +2,34 @@
 
 ## [Unreleased] — task-first layout
 
+### Workspaces, traces and the packet dock
+
+- **Spectrum + waterfall are always on**, in their own panel above
+  everything else, with a Size control (compact / tall). They are no longer
+  a window view.
+- **Two workspaces** share the area below, switched with *Windows / Trace*:
+  - *Windows* keeps the 1 / 2 / 4 layout. Views: Occupancy, Time domain,
+    I/Q scatter, Signal level, When heard. The time domain and the scatter
+    each have a *Live / Selection* switch; on Selection they show the packet
+    selected in the dock (or the newest that passes its filter).
+  - *Trace* shows up to four traces (A to D, each a colour and a dash
+    pattern) as packet-only scatters with envelope and readings, beside the
+    two comparison plots.
+- **A trace is a device plus a mode**: follow its newest packet, or stay on
+  one. Several traces can be on the same device, so several packets of one
+  device sit side by side (*Keep this one too* on a trace, or *Keep this
+  packet in a trace* on a packet row). A trace holds its burst itself, so a
+  kept packet outlives the burst memory.
+- **Packet dock** under both workspaces, collapsible, with two tabs:
+  *Packets* (the table; clicking a row selects it) and *Devices* (one row
+  per address: packets, last heard, usual gap, channels, level and level
+  history, with a Trace button). Packets without an address are grouped by
+  type and channel.
+- **Waterfall ticks**: captures that held a packet from a traced device are
+  marked at the waterfall's left edge in the trace's colour.
+- New: `web/js/ui/{devices,traces,tracepanel}.js`,
+  `web/js/plot/tracesview.js`, `tests/traces_devices_test.mjs`.
+
 ### Licence
 
 - The author's files are relicensed from GPL-2.0-only to **GPL-3.0-only**.

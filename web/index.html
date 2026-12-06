@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.6.0">
+<link rel="stylesheet" href="css/style.css?v=1.7.0">
 </head>
 <body>
 <div class="wrap">
@@ -132,25 +132,34 @@
   </div>
 </div>
 
-<div class="panel plotarea">
+<div class="panel specpanel">
   <div class="panelhead">
-    <div class="winsel" role="group" aria-label="Windows">
-      <span class="barlabel">Windows</span>
-      <button class="small" data-layout="1" aria-pressed="true" title="One window">1</button>
-      <button class="small" data-layout="2" aria-pressed="false" title="Two windows side by side">2</button>
-      <button class="small" data-layout="4" aria-pressed="false" title="Four windows">4</button>
-    </div>
-    <span class="hint winhint">Each window shows one view. Picking a view that is already open swaps the two windows.</span>
+    <h2>Spectrum + waterfall</h2>
+    <span class="paneltools">
+      <span id="traceLegend" class="tracelegend" aria-label="Traces marked on the waterfall"></span>
+      <label class="inline" title="How much of the page the spectrum and waterfall take. They are always on, above both workspaces.">Size <select id="specSize"><option value="compact" selected>compact</option><option value="tall">tall</option></select></label>
+    </span>
   </div>
   <div class="holdbar" id="holdBar" role="status" hidden>
-    <span><strong>Holding one burst.</strong> <span id="holdText"></span> Spectrum, time domain and I/Q show this burst; the waterfall and occupancy stay live.</span>
+    <span><strong>Holding one burst.</strong> <span id="holdText"></span> The spectrum, time domain and I/Q show this burst; the waterfall, occupancy and the comparison plots stay live.</span>
     <span class="paneltools">
       <button id="holdSave" class="small" title="Save this burst's samples as a SigMF archive, with the packet in its metadata">Save burst I/Q (.sigmf)</button>
       <button id="holdRelease" class="small primary">Back to live</button>
     </span>
   </div>
-  <div class="paneswrap">
-    <div class="panes" id="panes" data-layout="1"></div>
+  <div class="specwrap" data-wf="normal">
+    <canvas id="spectrum" width="620" height="180" title="Click to tune here · Shift-click to place a marker (up to 2)"></canvas>
+    <div class="spechint viewfoot">
+      <span>click to tune · shift-click for a marker · <span id="specreadout"></span><br><span id="markerreadout" class="markermath"></span></span>
+      <span class="paneltools">
+        <label class="inline" title="How the window is shared between the spectrum and the waterfall">Waterfall <select id="wfSize"><option value="normal" selected>normal</option><option value="tall">tall</option><option value="only">only</option></select></label>
+        <label class="inline" title="Height of one capture in the waterfall. Thicker rows are easier to see; thinner rows keep more history on screen.">Row <select id="wfRow"><option value="1" selected>1 px</option><option value="2">2 px</option><option value="4">4 px</option></select></label>
+        <button id="specCsv" class="small" title="Download the current averaged trace (and hold, if on) as CSV">CSV</button>
+        <button id="specPng" class="small" title="Download the spectrum plot as a PNG">PNG</button>
+      </span>
+    </div>
+    <canvas id="waterfall" width="620" height="120"></canvas>
+    <div class="spechint" id="wfreadout"></div>
       <div class="emptystate" id="emptyState">
         <p class="emptytitle">Nothing to show yet</p>
         <p>Plug in a board over USB, run the simulator, or open a .sigmf recording.
@@ -177,22 +186,31 @@
     </details>
 </div>
 
-<!-- The views. Each block is moved into whichever window selects it; the rest wait here. -->
-<div id="viewStore" hidden>
-  <div class="viewblock" data-view="specwf" data-label="Spectrum + waterfall">
-    <canvas id="spectrum" width="620" height="180" title="Click to tune here · Shift-click to place a marker (up to 2)"></canvas>
-    <div class="spechint viewfoot">
-      <span>click to tune · shift-click for a marker · <span id="specreadout"></span><br><span id="markerreadout" class="markermath"></span></span>
-      <span class="paneltools">
-        <label class="inline" title="How the window is shared between the spectrum and the waterfall">Waterfall <select id="wfSize"><option value="normal" selected>normal</option><option value="tall">tall</option><option value="only">only</option></select></label>
-        <label class="inline" title="Height of one capture in the waterfall. Thicker rows are easier to see; thinner rows keep more history on screen.">Row <select id="wfRow"><option value="1" selected>1 px</option><option value="2">2 px</option><option value="4">4 px</option></select></label>
-        <button id="specCsv" class="small" title="Download the current averaged trace (and hold, if on) as CSV">CSV</button>
-        <button id="specPng" class="small" title="Download the spectrum plot as a PNG">PNG</button>
-      </span>
+<div class="panel plotarea">
+  <div class="panelhead workhead">
+    <div class="wsswitch" role="tablist" aria-label="Workspace">
+      <button class="small" role="tab" id="wsWindows" aria-selected="true" title="General views, in one, two or four windows">Windows</button>
+      <button class="small" role="tab" id="wsTrace" aria-selected="false" tabindex="-1" title="Up to four traced packets side by side, with the comparison plots">Trace</button>
     </div>
-    <canvas id="waterfall" width="620" height="120"></canvas>
-    <div class="spechint" id="wfreadout"></div>
+    <div class="winsel" id="winSel" role="group" aria-label="Windows">
+      <span class="barlabel">Layout</span>
+      <button class="small" data-layout="1" aria-pressed="false" title="One window">1</button>
+      <button class="small" data-layout="2" aria-pressed="true" title="Two windows side by side">2</button>
+      <button class="small" data-layout="4" aria-pressed="false" title="Four windows">4</button>
+    </div>
+    <span class="hint winhint" id="workHint">Each window shows one view; on <em>Selection</em> a view follows the packet selected in the dock.</span>
   </div>
+  <div id="panesWrap">
+    <div class="panes" id="panes" data-layout="2"></div>
+  </div>
+  <div id="traceSpace" class="tracespace" hidden>
+    <div class="tracecols" id="traceCols"></div>
+    <div class="tracecompare" id="traceCompare"></div>
+  </div>
+</div>
+
+<!-- The views. Each block is moved into whichever window (or the Trace workspace) shows it; the rest wait here. -->
+<div id="viewStore" hidden>
   <div class="viewblock" data-view="occ" data-label="Occupancy">
     <div class="viewtools">
       <label class="inline">Band <select id="occband"><option value="wifi" selected>Wi‑Fi</option><option value="ble">BLE</option><option value="z154">802.15.4</option><option value="wifi5">Wi‑Fi 5 GHz</option></select></label>
@@ -204,6 +222,7 @@
   </div>
   <div class="viewblock" data-view="time" data-label="Time domain">
     <div class="viewtools">
+      <label class="inline" title="Live: every capture as it arrives. Selection: the capture the selected packet was decoded from.">Shows <select id="tdSource"><option value="live" selected>Live</option><option value="selected">Selection</option></select></label>
       <label class="inline">Trace <select id="tdmode"><option value="env" selected>Envelope |I+jQ|</option><option value="iq">I and Q</option></select></label>
       <label class="inline">Show <select id="tdwin"><option value="1" selected>Whole burst</option><option value="0.25">First ¼</option><option value="0.0625">First 1⁄16</option></select></label>
     </div>
@@ -212,29 +231,67 @@
   </div>
   <div class="viewblock" data-view="iq" data-label="I/Q scatter">
     <div class="viewtools">
-      <label class="inline" title="Whole capture: every sample across the span. Packet only: just the samples of one decoded packet, on its own channel, while it is on the air. It follows the newest packet that passes the Packets filter, or the held packet.">Show <select id="iqMode"><option value="raw" selected>Whole capture</option><option value="packet">Packet only (follows the Packets filter)</option></select></label>
+      <label class="inline" title="Live: every sample of each capture, across the whole span. Selection: only the samples of the selected packet, on its own channel, while it was on the air.">Shows <select id="iqMode"><option value="raw" selected>Live</option><option value="packet">Selection</option></select></label>
     </div>
     <canvas id="iq" width="300" height="300"></canvas>
     <div class="spechint" id="iqreadout">Raw samples, one dot each. The scatter stays uncorrected even with image reject on.</div>
   </div>
-  <div class="viewblock pktview" data-view="pkt" data-label="Packets">
-    <div id="decCounters" class="spechint"></div>
-    <p id="decNote" class="hint decnote" hidden></p>
-    <div class="pkttools">
-      <input type="search" id="pktFilter" placeholder="Filter by address, type, channel or info" aria-label="Filter packets">
-      <span id="pktShown" class="hint"></span>
+  <div class="viewblock" data-view="level" data-label="Signal level">
+    <div class="viewtools">
+      <label class="inline" title="How far back the two comparison plots look">Last <select id="cmpWindow"><option value="30">30 s</option><option value="120" selected>2 min</option><option value="600">10 min</option></select></label>
+    </div>
+    <canvas id="levelView" title="Signal level of each traced device, one point per decoded packet"></canvas>
+    <div class="spechint" id="levelreadout"></div>
+  </div>
+  <div class="viewblock" data-view="heard" data-label="When heard">
+    <canvas id="heardView" title="A tick for each decoded packet of each traced device, and how long ago it was last heard"></canvas>
+    <div class="spechint" id="heardreadout"></div>
+  </div>
+</div>
+
+<div class="panel dock" id="dock">
+  <div class="panelhead dockhead">
+    <h2>Packet dock</h2>
+    <div class="docktabs" role="tablist" aria-label="Dock view">
+      <button class="small" role="tab" id="dockTabPackets" aria-selected="true" aria-controls="dockPackets">Packets</button>
+      <button class="small" role="tab" id="dockTabDevices" aria-selected="false" aria-controls="dockDevices" tabindex="-1">Devices</button>
+    </div>
+    <span class="paneltools">
       <button id="pktPause" class="small">Pause table</button>
       <button id="pktHoldNext" class="small" aria-pressed="false" title="Freeze the views and the table on the next packet that arrives (and passes the filter), so you can look at the burst it came from">Hold next packet</button>
       <button id="pktClear" class="small">Clear</button>
       <select id="pktFormat" aria-label="Export format"><option value="json" selected>JSON</option><option value="pcap">pcap (Wireshark)</option></select>
       <button id="pktExport" class="small">Export</button>
+      <button id="dockCollapse" class="small" aria-expanded="true" aria-controls="dockBody">Collapse</button>
+    </span>
+  </div>
+  <div id="dockBody">
+    <div id="decCounters" class="spechint"></div>
+    <p id="decNote" class="hint decnote" hidden></p>
+    <div class="pkttools">
+      <input type="search" id="pktFilter" placeholder="Filter by address, type, channel or info" aria-label="Filter packets and devices">
+      <span id="pktShown" class="hint"></span>
+      <span class="selstate" id="pktSelection" role="status">Selection: the newest packet</span>
+      <button id="pktFollow" class="small" hidden title="Stop staying on the clicked packet; the Selection views go back to following the newest one that passes the filter">Follow newest</button>
+      <span class="tracechips" id="traceChips" aria-label="Traces"></span>
     </div>
-    <p id="pktEmpty" class="hint">No packets yet. Pick a decoder (or a <em>Decode…</em> preset above), then hold a phone near a live board, or use <em>Open recording…</em> with <code>fixtures/ble_adv_15db.sigmf</code> from the repo. Only CRC-valid packets are listed (truncated ones are marked); the counters keep the honest totals. Click a row to see its fields and bytes, and to show or save the burst it came from.</p>
+    <div id="dockPackets" role="tabpanel" aria-labelledby="dockTabPackets">
+    <p id="pktEmpty" class="hint">No packets yet. Pick a decoder (or a <em>Decode…</em> preset above), then hold a phone near a live board, or use <em>Open recording…</em> with <code>fixtures/ble_adv_15db.sigmf</code> from the repo. Only CRC-valid packets are listed (truncated ones are marked); the counters keep the honest totals. Click a row to select it: the Selection views follow it, and the row opens to show its fields, bytes and the trace, hold and save buttons.</p>
     <div class="pktwrap">
       <table class="pkttable">
         <thead><tr><th>t</th><th>ch</th><th>type</th><th>address</th><th title="Received signal strength of the packet — relative dBFS, or dBm when calibrated">RSSI</th><th title="In-packet signal-to-noise ratio, dB">SNR</th><th>info</th><th>len</th><th>CRC</th></tr></thead>
         <tbody id="pktBody"></tbody>
       </table>
+    </div>
+    </div>
+    <div id="dockDevices" role="tabpanel" aria-labelledby="dockTabDevices" hidden>
+      <p id="devEmpty" class="hint">No devices yet. Each address heard gets a row here once a decoder is on; packets without an address are grouped by type and channel.</p>
+      <div class="pktwrap">
+        <table class="pkttable devtable">
+          <thead><tr><th>trace</th><th>device</th><th>name</th><th>kind</th><th>packets</th><th>last heard</th><th title="The usual gap between captured packets. A burst receiver misses most packets, so the real interval is shorter.">gap</th><th>channels</th><th>level</th><th>level history</th></tr></thead>
+          <tbody id="devBody"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 </div>
@@ -357,6 +414,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.6.0"></script>
+<script type="module" src="js/app.js?v=1.7.0"></script>
 </body>
 </html>

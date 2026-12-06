@@ -14,7 +14,7 @@ export const SETTING_IDS = [
   'freq', 'rate', 'agc', 'gain',
   'floor', 'range', 'avgmode', 'bands', 'hold', 'persist',
   'bw', 'fft', 'win', 'iqcorrect', 'bits', 'calOffset', 'levelUnit',
-  'occband', 'occthr', 'occwin', 'tdmode', 'tdwin', 'wfSize', 'wfRow', 'iqMode',
+  'occband', 'occthr', 'occwin', 'tdmode', 'tdwin', 'wfSize', 'wfRow', 'iqMode', 'specSize', 'tdSource', 'cmpWindow',
   'recMode', 'pktFormat', 'decAuto', 'decOptRate', 'decDecoder',
 ];
 const KEY = 'espsdr-web.settings', KEY_REMEMBER = 'espsdr-web.remember';
