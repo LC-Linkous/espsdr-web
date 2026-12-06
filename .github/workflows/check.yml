@@ -34,6 +34,8 @@ jobs:
         run: node tests/settings_board_test.mjs
       - name: Frozen protocol baseline against the serial client
         run: node tests/protocol_baseline_test.mjs
+      - name: Burst memory behind hold and save
+        run: node tests/bursts_test.mjs
       - name: Diagnostics collector
         run: node tests/diag_test.mjs
       - name: Decoder rate optimization (audit item 4)

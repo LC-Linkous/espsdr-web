@@ -519,3 +519,20 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 #gpioPins .gpiorow { margin-bottom: 0; }
 .gpiorow span { min-width: 8.5em; white-space: nowrap; }
 .gpiorow.bootpin span { color: var(--yellow); }
+
+/* ---- waterfall share of the window ---- */
+.pane .viewblock[data-wf="tall"] #spectrum { height: calc(var(--pane-h) * .28); }
+.pane .viewblock[data-wf="tall"] #waterfall { height: calc(var(--pane-h) * .72 - 46px); }
+.pane .viewblock[data-wf="only"] #spectrum { display: none; }
+.pane .viewblock[data-wf="only"] #waterfall { height: calc(var(--pane-h) - 46px); }
+.viewfoot .paneltools { flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 10px; }
+.viewfoot .paneltools select { padding: 2px 6px; font-family: var(--mono); font-size: 12px; }
+#wfreadout { min-height: 1.4em; }
+
+/* ---- holding one burst ---- */
+.holdbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; background: var(--yellow-dim); border: 1px solid var(--yellow); border-radius: var(--radius-sm); padding: 8px 12px; margin-bottom: 12px; font-size: 14px; }
+#pktHoldNext[aria-pressed="true"] { background: var(--yellow-dim); border-color: var(--yellow); color: var(--yellow); }
+.pkttable tbody tr.pkt.held td { background: var(--yellow-dim); }
+.pkttable tbody tr.pkt.held td:first-child { box-shadow: inset 3px 0 0 var(--yellow); }
+.pktactions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.pktactions .hint { margin: 0; font-size: 13px; }

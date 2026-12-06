@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.4.1">
+<link rel="stylesheet" href="css/style.css?v=1.5.0">
 </head>
 <body>
 <div class="wrap">
@@ -48,6 +48,7 @@
     <li><strong>Views:</strong> spectrum and waterfall, channel occupancy, time domain and I/Q scatter, in one, two or four windows.</li>
     <li><strong>Decoders:</strong> BLE advertising, 802.15.4 with Zigbee and Thread, Wi-Fi 802.11b with ESP-NOW, and 802.11a/g airtime.</li>
     <li><strong>Recording:</strong> SigMF archives that replay in the page and open in GNU Radio and inspectrum; packets export as JSON or pcap for Wireshark.</li>
+    <li><strong>One packet at a time:</strong> hold the views on the burst a packet was decoded from, and save that burst's I/Q for your own processing.</li>
     <li><strong>Console:</strong> every command and reply, a box to type firmware commands, and pause, interrupt and reset for a stuck link.</li>
   </ul>
   <p>Nothing is installed, and the samples never leave the tab. The page is static files; the only outside request it makes is for its web fonts.</p>
@@ -81,7 +82,7 @@
       <thead><tr><th>Board</th><th>Burst rates (MS/s)</th><th>Longest capture</th><th>Checked against the protocol baseline</th></tr></thead>
       <tbody>
         <tr><td>ESP32-S3 (XIAO ESP32-S3)</td><td>80, 40, 16</td><td>1.02 ms at 16 MS/s</td><td>5 December 2026, stock ESP-SDR build of 16 November 2026: all steps matched</td></tr>
-        <tr><td>ESP32-C5 (XIAO ESP32-C5)</td><td>80, 40, 20, 10, 8, 4</td><td>4.10 ms at 4 MS/s; also tunes 5 GHz</td><td>Not yet run</td></tr>
+        <tr><td>ESP32-C5 (XIAO ESP32-C5)</td><td>80, 40, 20, 10, 8, 4</td><td>4.10 ms at 4 MS/s; also tunes 5 GHz</td><td>5 December 2026, stock ESP-SDR build of 16 November 2026: all steps matched</td></tr>
         <tr><td>ESP32-C3 (XIAO ESP32-C3)</td><td>80, 40, 16</td><td>1.02 ms at 16 MS/s</td><td>5 December 2026, stock ESP-SDR build of 16 November 2026: all steps matched</td></tr>
       </tbody>
     </table>

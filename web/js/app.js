@@ -30,6 +30,8 @@ import { initDiag } from './ui/diag.js';
 import { $ } from './plot/dom.js';
 import { initConsole } from './ui/console.js';
 import { initTheme } from './ui/theme.js';
+import { BurstStore } from './ui/bursts.js';
+import { SigmfRecorder } from './record/sigmf.js';
 import { initBoard } from './ui/board.js';
 import { initSettings } from './ui/settings.js';
 import { SpectrumView } from './plot/spectrum.js';
@@ -100,10 +102,18 @@ const recording = initRecorder({
 });
 const diag = initDiag({ log, session, settings, version: VERSION });
 const board = initBoard({ session, log });
+// Recent captures, so a packet can be traced back to the burst it came from.
+const bursts = new BurstStore();
+let held = null;                 // { seq, frame, packet } while the views are frozen on one burst
+
 const packets = initPackets({
   log, session,
+  bursts: {
+    has: seq => bursts.has(seq), hold: (seq, p) => holdBurst(seq, p), release: () => releaseBurst(),
+    save: (seq, p) => saveBurst(seq, p), clear: () => bursts.clear(), held: () => held?.seq ?? null,
+  },
   rates: () => [...$('#rate').options].map(o => Number(o.value)),
-  onResult: ({ seq, interesting }) => recording.onDecode(seq, interesting),
+  onResult: ({ seq, interesting, packets: n }) => { recording.onDecode(seq, interesting); if (n) bursts.keep(seq); },
   setFrequency: mhz => { $('#freq').value = mhz; },
   setRate: hz => {
     if (Number($('#rate').value) === hz || ![...$('#rate').options].some(o => Number(o.value) === hz)) return false;
@@ -115,11 +125,73 @@ const packets = initPackets({
 /** Draw one capture frame into every view (phase 2 routes recorder + decoder through here too). */
 function render({ bins, center, rate, iq }) {
   const d = display();
-  spectrum.draw(bins, center, rate);
+  // The history views always follow the live captures.
   waterfall.push(bins, d.floor, d.range);
   occupancy.push(bins, center, rate);
+  // The per-capture views stay on the held burst while one is held.
+  if (held) return;
+  spectrum.draw(bins, center, rate);
   if (iq) { iqView.draw(iq); timeView.draw(iq, rate); }
 }
+
+// ---- holding one burst ----
+function drawHeld() {
+  if (!held) return;
+  const f = held.frame;
+  spectrum.avg = null;             // this burst alone, not blended into the running average
+  spectrum.draw(f.bins, f.center, f.rate);
+  iqView.draw(f.iq); timeView.draw(f.iq, f.rate);
+}
+const redrawHeld = () => { if (held) requestAnimationFrame(drawHeld); };
+
+function holdBurst(seq, packet) {
+  const frame = bursts.keep(seq);
+  if (!frame) return false;
+  held = { seq, frame, packet };
+  const what = packet ? [packet.type, packet.addr, packet.channel != null && `channel ${packet.channel}`].filter(Boolean).join(' · ') : '';
+  $('#holdText').textContent = `Capture #${seq}${what ? ': ' + what : ''}, ${frame.center} MHz at ${frame.rate / 1e6} MS/s.`;
+  $('#holdBar').hidden = false;
+  drawHeld();
+  log(`[hold] capture #${seq}${what ? ' (' + what + ')' : ''}: the views are frozen on it`);
+  return true;
+}
+
+function releaseBurst() {
+  if (!held) return;
+  held = null;
+  $('#holdBar').hidden = true;
+  spectrum.avg = null;             // do not carry the held burst into the live average
+  packets.released();
+  log('[hold] back to live');
+}
+
+// One burst as a SigMF archive: the same format as a recording, so it replays
+// here (Open recording…) and opens in numpy, GNU Radio or inspectrum.
+let burstUrl = null;
+function saveBurst(seq, packet) {
+  const frame = bursts.get(seq);
+  if (!frame) { log('⚠ [hold] that burst is no longer in memory'); return; }
+  try {
+    const rec = new SigmfRecorder();
+    rec.start(); rec.push({ ...frame.meta, iq: frame.iq });
+    const slug = packet?.type ? '-' + String(packet.type).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : '';
+    const { name, bytes } = rec.toArchive(`espsdr-burst-${seq}${slug}`, {
+      'core:description': `espsdr-web: one burst of ${frame.iq.length / 2} samples (capture #${seq})${packet ? ', kept because a packet was decoded from it' : ''}`,
+      ...(packet ? { 'espsdr:packet': packet } : {}),
+    });
+    if (burstUrl) URL.revokeObjectURL(burstUrl);
+    burstUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/x-tar' }));
+    const a = document.createElement('a'); a.href = burstUrl; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    log(`[hold] saved ${name} (${Math.round(bytes.length / 1024)} kB)`);
+  } catch (e) { log('⚠ [hold] ' + e.message); }
+}
+$('#holdRelease').addEventListener('click', releaseBurst);
+$('#holdSave').addEventListener('click', () => { if (held) saveBurst(held.seq, held.packet); });
+// A held burst has no next capture to repaint it, so repaint when something it depends on changes.
+window.addEventListener('resize', redrawHeld);
+document.addEventListener('change', redrawHeld);
+document.addEventListener('input', redrawHeld);
 
 function setStatus(text, connected) {
   session.connected = connected;
@@ -130,7 +202,11 @@ function setStatus(text, connected) {
   // One source at a time: the bar shows either the three ways in, or Disconnect.
   for (const id of ['#connect', '#sim', '#replayLoad']) $(id).hidden = connected;
   $('#disconnect').hidden = !connected;
-  $('#emptyState').hidden = connected;
+  // The invitation covers the windows only until the first source has run. After a
+  // disconnect the last capture and the packet table stay on screen and usable
+  // (export, hold, save); the Source bar offers the ways back in.
+  if (connected) session.everConnected = true;
+  $('#emptyState').hidden = connected || !!session.everConnected;
   $('#capPause').disabled = $('#linkInterrupt').disabled = !connected;
   $('#boardReset').disabled = !(connected && !session.simulated && !session.replay);
   board.refresh(); renderQuick(); renderHealth();
@@ -197,6 +273,12 @@ async function loop() {
       // The decoder takes over cap.iq's buffer (zero-copy transfer), so the
       // deferred draw gets its own small copy of the samples it needs.
       latestFrame = { bins: cap.spectrum, center: cap.frequency, rate: cap.rate, iq: cap.iq.slice() };
+      {
+        // Remember it for a while: if the decoder finds a packet in it, the burst can be shown or saved.
+        const { iq: _iq, spectrum: _bins, ...meta } = cap;
+        bursts.add({ seq: cap.seq, t: cap.t, bins: Float32Array.from(cap.spectrum), center: cap.frequency, rate: cap.rate, iq: latestFrame.iq, meta });
+        noteCadence(cap.t);
+      }
       scheduleDraw();
       packets.push(cap);            // transfers cap.iq — must be last
     } catch (e) {
@@ -213,6 +295,7 @@ async function loop() {
 }
 
 async function start(useSim, player = null) {
+  releaseBurst(); bursts.clear(); cadence = null; lastCapT = null;
   if (session.radio) await stop(true);
   session.simulated = useSim;
   session.replay = !!player;
@@ -340,7 +423,7 @@ const winButtons = [...document.querySelectorAll('[data-layout]')];
 const panes = createPanes($('#panes'), $('#viewStore'), {
   key: 'espsdr-web.windows',
   defaults: ['specwf', 'occ', 'time', 'iq'],
-  onChange: layout => { for (const b of winButtons) b.setAttribute('aria-pressed', String(Number(b.dataset.layout) === layout)); },
+  onChange: layout => { for (const b of winButtons) b.setAttribute('aria-pressed', String(Number(b.dataset.layout) === layout)); redrawHeld(); },
 });
 for (const b of winButtons) b.addEventListener('click', () => panes.setLayout(Number(b.dataset.layout)));
 // Turning a decoder on brings the packet table on screen beside the plots.
@@ -470,6 +553,30 @@ $('#boardReset').addEventListener('click', async () => {
     if (await linkLost(radio, e)) log('[link] the port went away with the reboot; click Connect board again');
   }
 });
+
+// ---- waterfall: how much of the window it gets, and how thick a capture is ----
+// A capture is one row. Seeing more of it is either more room (tall / only) or
+// thicker rows; seeing further back is thinner rows and more room.
+let cadence = null, lastCapT = null;          // smoothed seconds between captures
+function noteCadence(t) {
+  if (lastCapT != null && t > lastCapT) { const dt = Math.min(5, t - lastCapT); cadence = cadence == null ? dt : cadence * 0.9 + dt * 0.1; }
+  lastCapT = t;
+}
+function renderWaterfallInfo() {
+  const rows = waterfall.rows, el = $('#wfreadout');
+  if (!session.connected || !cadence || $('#waterfall').clientHeight < 4) { el.textContent = ''; return; }
+  const secs = rows * cadence;
+  el.textContent = `waterfall: ${rows} captures on screen, about ${secs >= 90 ? (secs / 60).toFixed(1) + ' min' : Math.round(secs) + ' s'} of history at ${(1 / cadence).toFixed(1)} captures/s`;
+}
+function applyWaterfall() {
+  $('#waterfall').closest('.viewblock').dataset.wf = $('#wfSize').value;
+  waterfall.rowPx = Number($('#wfRow').value) || 1;
+  renderWaterfallInfo(); redrawHeld();
+}
+$('#wfSize').addEventListener('change', applyWaterfall);
+$('#wfRow').addEventListener('change', applyWaterfall);
+applyWaterfall();
+setInterval(renderWaterfallInfo, 1000);
 
 // ---- quick commands: read-only queries the connected firmware says it answers ----
 function renderQuick() {

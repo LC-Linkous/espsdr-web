@@ -94,6 +94,28 @@ null) and prefers a 20/40 MS/s capture; the L-SIG is only ~20 µs in, so unlike
 the DSSS frames the window never truncates it. It reads the header, not the
 payload, so there is nothing to export as pcap — use JSON.
 
+## One packet's burst
+
+The packet list moves quickly. *Hold next packet* (Packets toolbar) freezes
+the spectrum, time domain and I/Q views on the burst the next packet is
+decoded from; *Show this burst in the views* in an expanded row does the same
+for a packet already listed. *Save burst I/Q* writes that burst as a one-burst
+`.sigmf` archive, with the decoded packet under `espsdr:packet` in its
+metadata. To work on it yourself:
+
+```python
+import json, tarfile, numpy as np
+t = tarfile.open("espsdr-burst-32-adv-nonconn-ind.sigmf")
+meta = json.load(t.extractfile(next(n for n in t.getnames() if n.endswith("-meta"))))
+raw = t.extractfile(next(n for n in t.getnames() if n.endswith("-data"))).read()
+dtype = np.int8 if meta["global"]["core:datatype"] == "ci8" else "<i2"
+iq = np.frombuffer(raw, dtype).astype(np.float32).reshape(-1, 2)
+x = iq[:, 0] + 1j * iq[:, 1]                      # 16,380 complex samples
+fs = meta["global"]["core:sample_rate"]            # samples per second
+fc = meta["captures"][0]["core:frequency"]         # Hz
+packet = meta["global"].get("espsdr:packet")       # what the page decoded from it
+```
+
 ## On the page
 
 - **Spectrum + waterfall** with click-to-tune, a band overlay (Wi-Fi channels,

@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.4.1">
+<link rel="stylesheet" href="css/style.css?v=1.5.0">
 </head>
 <body>
 <div class="wrap">
@@ -139,6 +139,13 @@
     </div>
     <span class="hint winhint">Each window shows one view. Picking a view that is already open swaps the two windows.</span>
   </div>
+  <div class="holdbar" id="holdBar" role="status" hidden>
+    <span><strong>Holding one burst.</strong> <span id="holdText"></span> Spectrum, time domain and I/Q show this burst; the waterfall and occupancy stay live.</span>
+    <span class="paneltools">
+      <button id="holdSave" class="small" title="Save this burst's samples as a SigMF archive, with the packet in its metadata">Save burst I/Q (.sigmf)</button>
+      <button id="holdRelease" class="small primary">Back to live</button>
+    </span>
+  </div>
   <div class="paneswrap">
     <div class="panes" id="panes" data-layout="1"></div>
       <div class="emptystate" id="emptyState">
@@ -174,11 +181,14 @@
     <div class="spechint viewfoot">
       <span>click to tune · shift-click for a marker · <span id="specreadout"></span><br><span id="markerreadout" class="markermath"></span></span>
       <span class="paneltools">
+        <label class="inline" title="How the window is shared between the spectrum and the waterfall">Waterfall <select id="wfSize"><option value="normal" selected>normal</option><option value="tall">tall</option><option value="only">only</option></select></label>
+        <label class="inline" title="Height of one capture in the waterfall. Thicker rows are easier to see; thinner rows keep more history on screen.">Row <select id="wfRow"><option value="1" selected>1 px</option><option value="2">2 px</option><option value="4">4 px</option></select></label>
         <button id="specCsv" class="small" title="Download the current averaged trace (and hold, if on) as CSV">CSV</button>
         <button id="specPng" class="small" title="Download the spectrum plot as a PNG">PNG</button>
       </span>
     </div>
     <canvas id="waterfall" width="620" height="120"></canvas>
+    <div class="spechint" id="wfreadout"></div>
   </div>
   <div class="viewblock" data-view="occ" data-label="Occupancy">
     <div class="viewtools">
@@ -207,11 +217,12 @@
       <input type="search" id="pktFilter" placeholder="Filter by address, type, channel or info" aria-label="Filter packets">
       <span id="pktShown" class="hint"></span>
       <button id="pktPause" class="small">Pause table</button>
+      <button id="pktHoldNext" class="small" aria-pressed="false" title="Freeze the views and the table on the next packet that arrives (and passes the filter), so you can look at the burst it came from">Hold next packet</button>
       <button id="pktClear" class="small">Clear</button>
       <select id="pktFormat" aria-label="Export format"><option value="json" selected>JSON</option><option value="pcap">pcap (Wireshark)</option></select>
       <button id="pktExport" class="small">Export</button>
     </div>
-    <p id="pktEmpty" class="hint">No packets yet. Pick a decoder (or a <em>Decode…</em> preset above), then hold a phone near a live board, or use <em>Open recording…</em> with <code>fixtures/ble_adv_15db.sigmf</code> from the repo. Only CRC-valid packets are listed (truncated ones are marked); the counters keep the honest totals. Click a row to see its fields and bytes.</p>
+    <p id="pktEmpty" class="hint">No packets yet. Pick a decoder (or a <em>Decode…</em> preset above), then hold a phone near a live board, or use <em>Open recording…</em> with <code>fixtures/ble_adv_15db.sigmf</code> from the repo. Only CRC-valid packets are listed (truncated ones are marked); the counters keep the honest totals. Click a row to see its fields and bytes, and to show or save the burst it came from.</p>
     <div class="pktwrap">
       <table class="pkttable">
         <thead><tr><th>t</th><th>ch</th><th>type</th><th>address</th><th title="Received signal strength of the packet — relative dBFS, or dBm when calibrated">RSSI</th><th title="In-packet signal-to-noise ratio, dB">SNR</th><th>info</th><th>len</th><th>CRC</th></tr></thead>
@@ -339,6 +350,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.4.1"></script>
+<script type="module" src="js/app.js?v=1.5.0"></script>
 </body>
 </html>

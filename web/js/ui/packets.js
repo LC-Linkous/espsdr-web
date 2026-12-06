@@ -49,7 +49,9 @@ export function preferredRate(decoder, rates) {
   return ok.length ? ok[0] : null;
 }
 
-export function initPackets({ log, session, setFrequency, setRate, rates = () => [], onResult = () => {} }) {
+const NO_BURSTS = { has: () => false, hold: () => false, release() {}, save() {}, clear() {}, held: () => null };
+
+export function initPackets({ log, session, setFrequency, setRate, rates = () => [], onResult = () => {}, bursts = NO_BURSTS }) {
   // RSSI is a relative dBFS level; Cal shows it as dBm when calibrated.
   const fmtLevel = v => Cal.format(v);
   const ui = {
@@ -57,12 +59,13 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     body: $('#pktBody'), empty: $('#pktEmpty'),
     filter: $('#pktFilter'), shown: $('#pktShown'),
     clear: $('#pktClear'), format: $('#pktFormat'), export: $('#pktExport'), pause: $('#pktPause'),
+    holdNext: $('#pktHoldNext'),
   };
   const state = {
     decoder: 'off', packets: [], shown: 0, paused: false,
     bursts: 0, detections: 0, valid: 0, crcFails: 0, truncated: 0,
     busy: false, pending: null, seq: 0, t0: null,
-    hopI: 0, lastHop: 0, airByRate: new Map(), filter: '', open: 0,
+    hopI: 0, lastHop: 0, airByRate: new Map(), filter: '', open: 0, heldPacket: null, holdNext: false, autoPaused: false,
   };
 
   const worker = new Worker(new URL('../decode/worker.js', import.meta.url), { type: 'module' });
@@ -72,10 +75,10 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     state.busy = false;
     if (m.error) log('⚠ decoder: ' + m.error);
     state.detections += m.detections; state.crcFails += m.crcFails;
-    for (const p of m.packets) addPacket(p);
+    for (const p of m.packets) { p.burst = m.seq; addPacket(p); }   // burst: which capture it was decoded from
     if (state.filter && m.packets.length && !state.paused) shownNote();
     counters();
-    onResult({ seq: m.seq, interesting: !!m.interesting });   // for record-on-decode
+    onResult({ seq: m.seq, interesting: !!m.interesting, packets: m.packets.length });   // record-on-decode, burst memory
     if (state.pending) { const f = state.pending; state.pending = null; submit(f); }
   };
 
@@ -129,7 +132,59 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     for (const [k, v] of Object.entries(p.fields || {})) add(k, v);
     for (const [k, v] of Object.entries(p)) if (k !== 'fields' && v != null && typeof v === 'object') add(k, v);
     add('bytes', p.raw ? p.raw.replace(/(..)(?=.)/g, '$1 ') : 'none (truncated or CRC failed)');
-    return dl;
+
+    // The burst this packet was decoded from: show it in the views, or save its I/Q.
+    const wrap = document.createElement('div'), actions = document.createElement('div');
+    actions.className = 'pktactions';
+    const there = bursts.has(p.burst), isHeld = state.heldPacket === p;
+    const button = (text, fn) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'small'; b.textContent = text;
+      b.disabled = !there && !isHeld;
+      b.addEventListener('click', e => { e.stopPropagation(); fn(); });
+      actions.appendChild(b); return b;
+    };
+    if (isHeld) button('Back to live', () => bursts.release());
+    else button('Show this burst in the views', () => hold(p));
+    button('Save burst I/Q (.sigmf)', () => bursts.save(p.burst, p));
+    if (!there && !isHeld) {
+      const note = document.createElement('span'); note.className = 'hint';
+      note.textContent = 'This burst is no longer in memory; the page keeps the most recent ones that decoded.';
+      actions.appendChild(note);
+    }
+    wrap.append(actions, dl);
+    return wrap;
+  }
+
+  // ---- holding one packet's burst ----
+  // The views freeze on the burst a packet came from, and the table freezes
+  // with them so the row stays put. "Hold next packet" does it for the first
+  // packet that arrives (and passes the filter), which is the practical way to
+  // catch one when the list is moving.
+  function setPaused(paused, auto = false) {
+    if (state.paused === paused) return;
+    state.paused = paused; state.autoPaused = paused && auto;
+    ui.pause.textContent = paused ? 'Resume table' : 'Pause table';
+    if (!paused) rebuild();           // show what arrived while the table was frozen
+  }
+  function armHoldNext(on) {
+    state.holdNext = on;
+    ui.holdNext.setAttribute('aria-pressed', String(on));
+    ui.holdNext.textContent = on ? 'Waiting for a packet…' : 'Hold next packet';
+  }
+  function hold(p) {
+    if (!bursts.hold(p.burst, p)) { log('⚠ [hold] that burst is no longer in memory'); return false; }
+    state.heldPacket = p;
+    setPaused(true, !state.paused);
+    rebuild();
+    const tr = [...ui.body.children].find(r => r._packet === p);
+    if (tr) { toggleRow(tr, p); tr.scrollIntoView({ block: 'nearest' }); }
+    return true;
+  }
+  /** The page calls this when the hold ends (Back to live, Clear, a new session). */
+  function released() {
+    if (!state.heldPacket) return;
+    state.heldPacket = null;
+    if (state.autoPaused) setPaused(false); else rebuild();
   }
 
   function toggleRow(tr, p) {
@@ -144,7 +199,8 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   function makeRow(p, cells) {
     const tr = document.createElement('tr');
     for (const c of cells) { const td = document.createElement('td'); td.textContent = c; tr.appendChild(td); }
-    tr.className = p.crcOk ? 'pkt' : 'pkt pkt-bad';
+    tr.className = (p.crcOk ? 'pkt' : 'pkt pkt-bad') + (state.heldPacket === p ? ' held' : '');
+    tr._packet = p;
     tr.tabIndex = 0; tr.setAttribute('aria-expanded', 'false');
     tr.addEventListener('click', () => toggleRow(tr, p));
     tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleRow(tr, p); } });
@@ -176,6 +232,7 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
     if (state.t0 == null) state.t0 = p.t;
     state.packets.push(p);
     if (state.packets.length > MAX_KEPT) state.packets.shift();
+    if (state.holdNext && matches(cellsFor(p)) && bursts.has(p.burst)) { armHoldNext(false); hold(p); }
     if (state.paused) return;
     ui.empty.hidden = true;
     const cells = cellsFor(p);
@@ -248,15 +305,17 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   });
   ui.auto.addEventListener('change', () => { state.lastHop = 0; });
   ui.optRate.addEventListener('change', () => { applyRateOpt(); counters(); });
-  ui.pause.addEventListener('click', () => {
-    state.paused = !state.paused;
-    ui.pause.textContent = state.paused ? 'Resume table' : 'Pause table';
-    if (!state.paused) rebuild();     // show what arrived while the table was frozen
+  ui.pause.addEventListener('click', () => setPaused(!state.paused));
+  ui.holdNext.addEventListener('click', () => {
+    if (!state.holdNext && state.decoder === 'off') { log('[hold] turn a decoder on first: there are no packets to wait for'); return; }
+    if (!state.holdNext && state.heldPacket) bursts.release();   // let go of the current one and wait for another
+    armHoldNext(!state.holdNext);
   });
   ui.clear.addEventListener('click', () => {
     state.packets = []; state.bursts = 0; state.detections = 0; state.valid = 0;
     state.crcFails = 0; state.truncated = 0; state.t0 = null; state.airByRate.clear();
     state.open = 0; ui.body.replaceChildren(); ui.empty.hidden = false; shownNote(); counters();
+    armHoldNext(false); bursts.release(); bursts.clear();
   });
 
   ui.filter.addEventListener('input', () => { state.filter = ui.filter.value.trim().toLowerCase(); rebuild(); });
@@ -290,5 +349,5 @@ export function initPackets({ log, session, setFrequency, setRate, rates = () =>
   });
 
   counters();
-  return { push, refreshHint: counters };
+  return { push, refreshHint: counters, released };
 }

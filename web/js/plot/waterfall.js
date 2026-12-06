@@ -1,8 +1,8 @@
 'use strict';
 
 /*
- * waterfall.js — the scrolling waterfall under the spectrum. One bitmap row
- * (one CSS pixel) per capture, newest at the top; marks are painted straight
+ * waterfall.js — the scrolling waterfall under the spectrum. One row per
+ * capture (rowPx CSS pixels tall, 1 by default), newest at the top; marks are painted straight
  * into the bitmap so they scroll with the history they tag.
  */
 
@@ -27,7 +27,11 @@ export class WaterfallView {
     // (drawImage), not a readback, so a GPU-backed canvas is what we want.
     this.ctx = canvas.getContext('2d');
     this.rowCanvas = null;          // offscreen strip for the newest row
+    this.rowPx = 1;                 // CSS pixels per capture: thicker rows read better, thinner ones hold more history
   }
+
+  /** How many captures fit on screen at the current height and row thickness. */
+  get rows() { return Math.max(1, Math.floor(this.canvas.clientHeight / this.rowPx)); }
 
   // The waterfall scrolls by copying its own pixels, so a resize must carry the
   // old rows across rather than wipe them. One bitmap row per capture; the row
@@ -56,7 +60,7 @@ export class WaterfallView {
     this.fit();
     const { canvas, ctx } = this;
     const wfW = canvas.width, wfH = canvas.height;
-    const rowH = Math.max(1, Math.round(window.devicePixelRatio || 1));
+    const rowH = Math.max(1, Math.round((window.devicePixelRatio || 1) * this.rowPx));
 
     // Scroll everything down one row with a self-blit. drawImage from the
     // canvas onto itself stays GPU-side; the old getImageData/putImageData

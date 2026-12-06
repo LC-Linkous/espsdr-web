@@ -35,6 +35,21 @@
   which have passed the protocol baseline, the limits, the firmware and
   protocol baseline, links (including hackrf-web) and credits. The header no
   longer links hackrf-web directly; the empty state links to the setup steps.
+- **Hold one packet's burst.** *Hold next packet* in the Packets toolbar
+  freezes the spectrum, time domain and I/Q views (and the table) on the burst
+  the next packet is decoded from; every expanded row also has *Show this
+  burst in the views*. The waterfall and occupancy keep running. *Save burst
+  I/Q* writes that one burst as a `.sigmf` archive with the packet in its
+  metadata; it replays through Open recording… and loads in numpy. The page
+  keeps the last 120 bursts that decoded (`web/js/ui/bursts.js`). Packets now
+  carry `burst`, the capture number they came from, which also appears in the
+  JSON export.
+- **Waterfall:** a size control (normal / tall / only) and a row thickness
+  (1 / 2 / 4 px per capture), with a line saying how many captures and how
+  many seconds are on screen. Both are remembered with the other settings.
+- After a disconnect the windows stay usable: the invitation overlay now only
+  appears before the first source has run, so packets can still be inspected
+  and exported.
 - Board tab: the GPIO buttons are laid out in columns (the S3 exposes 29
   pins), and boot-mode pins on the C3 and S3 are marked.
 

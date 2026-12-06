@@ -158,8 +158,8 @@ export class SigmfRecorder {
     };
   }
 
-  /** → {name, bytes}: the .sigmf archive (tar of -meta + -data). */
-  toArchive(base = null) {
+  /** → {name, bytes}: the .sigmf archive (tar of -meta + -data). `extra` adds fields to the global metadata. */
+  toArchive(base = null, extra = {}) {
     if (!this.count) throw new Error('nothing recorded');
     base = base || 'espsdr-' + new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
     const data = new Uint8Array(this.bytes);
@@ -168,7 +168,7 @@ export class SigmfRecorder {
       data.set(new Uint8Array(c.buffer, c.byteOffset, c.byteLength), off);
       off += c.byteLength;
     }
-    const meta = enc.encode(JSON.stringify(this.meta(), null, 1));
+    const meta = enc.encode(JSON.stringify(this.meta(extra), null, 1));
     return { name: base + '.sigmf', bytes: tar([{ name: base + '.sigmf-meta', bytes: meta }, { name: base + '.sigmf-data', bytes: data }]) };
   }
 }
