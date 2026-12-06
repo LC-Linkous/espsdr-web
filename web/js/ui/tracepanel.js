@@ -168,37 +168,62 @@ export function initTracePanel(o) {
   }
 
   // ---- Devices tab ----
-  function spark(d) {
-    const c = el('canvas', 'devspark'); c.width = 140; c.height = 20;
-    const ctx = c.getContext('2d'), pts = d.hist.filter(h => h.rssi != null).slice(-60);
-    if (pts.length < 2) return c;
-    let lo = Math.min(...pts.map(p => p.rssi)), hi = Math.max(...pts.map(p => p.rssi)); if (hi - lo < 6) { const m = (hi + lo) / 2; lo = m - 3; hi = m + 3; }
+  // Rows are kept and updated in place, and stay in the order devices were
+  // first heard (traced ones first). Rebuilding or re-sorting the table a few
+  // times a second would move buttons out from under the pointer mid-click.
+  const devRows = new Map();          // device key -> { tr, cells…, spark, btn, chips, letters }
+  function drawSpark(c, d) {
+    const ctx = c.getContext('2d'), pts = d.hist.slice(-60).filter(h => h.rssi != null);
+    ctx.clearRect(0, 0, c.width, c.height);
+    if (pts.length < 2) return;
+    let lo = Infinity, hi = -Infinity; for (const p of pts) { if (p.rssi < lo) lo = p.rssi; if (p.rssi > hi) hi = p.rssi; }
+    if (hi - lo < 6) { const m = (hi + lo) / 2; lo = m - 3; hi = m + 3; }
     const letter = traces.letterOf(d.key);
     ctx.strokeStyle = letter ? TRACE_STYLE[letter].color : cssVar('--muted'); ctx.lineWidth = 1.5; ctx.beginPath();
     pts.forEach((p, i) => { const x = 1 + i / (pts.length - 1) * 138, y = 2 + (hi - p.rssi) / (hi - lo) * 16; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
     ctx.stroke();
-    return c;
   }
+  function makeDevRow(d) {
+    const tr = el('tr'), cell = (...kids) => { const td = el('td'); td.append(...kids); tr.appendChild(td); return td; };
+    const chips = el('span', 'devchips'), btn = el('button', 'small', 'Trace'); btn.type = 'button';
+    btn.addEventListener('click', () => traceDevice(d.key, o.latestOf(d.key)));
+    cell(chips, btn);
+    const show = el('button', 'linklike', d.key); show.type = 'button'; show.title = 'Show only this device\'s packets';
+    show.addEventListener('click', () => o.showPackets(d.addr || d.key));
+    cell(show);
+    const r = { tr, chips, btn, letters: null, name: cell(''), kind: cell(''), count: cell(''), heard: cell(''), gap: cell(''), chans: cell(''), level: cell(''), spark: el('canvas', 'devspark'), seen: -1 };
+    r.spark.width = 140; r.spark.height = 20; cell(r.spark);
+    return r;
+  }
+  const setText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
   function renderDevices() {
     if (ui.devPanel.hidden) return;
     const f = o.filter().trim().toLowerCase(), t = now();
-    const list = book.list().filter(d => !f || `${d.key} ${d.name || ''} ${d.kind} ${[...d.channels].join(' ')}`.toLowerCase().includes(f)).slice(0, 150);
     ui.devEmpty.hidden = book.size > 0;
-    ui.devBody.replaceChildren(...list.map(d => {
-      const tr = el('tr'), mine = traces.forDevice(d.key);
-      if (mine.length) tr.dataset.trace = mine[0].id;
-      const cell = (...kids) => { const td = el('td'); td.append(...kids); tr.appendChild(td); return td; };
-      const btn = el('button', 'small', 'Trace'); btn.type = 'button'; btn.disabled = traces.full;
-      btn.title = traces.full ? 'All four traces are in use' : mine.length ? 'Add another trace on this device' : 'Follow this device\'s newest packet';
-      btn.addEventListener('click', () => traceDevice(d.key, o.latestOf(d.key)));
-      cell(...mine.map(m => chip(m.id)), btn);
-      const show = el('button', 'linklike', d.key); show.type = 'button'; show.title = 'Show only this device\'s packets';
-      show.addEventListener('click', () => o.showPackets(d.addr || d.key));
-      cell(show);
-      cell(d.name || '—'); cell(d.kind || '—'); cell(String(d.count)); cell(ago(t - d.last)); cell(gapText(DeviceBook.interval(d)));
-      cell([...d.channels].sort((a, b) => a - b).join(' ')); cell(d.rssi != null ? Cal.format(d.rssi) : '—'); cell(spark(d));
-      return tr;
-    }));
+    if (!book.size && devRows.size) { devRows.clear(); ui.devBody.replaceChildren(); return; }
+    const all = [...book.devices.values()].filter(d => !f || `${d.key} ${d.name || ''} ${d.kind} ${[...d.channels].join(' ')}`.toLowerCase().includes(f));
+    const list = [...all.filter(d => traces.letterOf(d.key)), ...all.filter(d => !traces.letterOf(d.key))].slice(0, 150);
+    const full = traces.full;
+    list.forEach((d, i) => {
+      let r = devRows.get(d.key); if (!r) { r = makeDevRow(d); devRows.set(d.key, r); }
+      const mine = traces.forDevice(d.key), letters = mine.map(m => m.id).join('');
+      if (r.letters !== letters) {
+        r.letters = letters; r.chips.replaceChildren(...mine.map(m => chip(m.id)));
+        if (mine.length) r.tr.dataset.trace = mine[0].id; else delete r.tr.dataset.trace;
+        r.seen = -1;                                        // the sparkline takes the trace's colour
+      }
+      if (r.btn.disabled !== full) r.btn.disabled = full;
+      r.btn.title = full ? 'All four traces are in use' : mine.length ? 'Add another trace on this device' : 'Follow this device\'s newest packet';
+      setText(r.name, d.name || '—'); setText(r.kind, d.kind || '—'); setText(r.count, String(d.count)); setText(r.heard, ago(t - d.last));
+      if (r.seen !== d.count) {                              // only when a packet arrived
+        r.seen = d.count;
+        setText(r.gap, gapText(DeviceBook.interval(d))); setText(r.chans, [...d.channels].sort((a, b) => a - b).join(' '));
+        setText(r.level, d.rssi != null ? Cal.format(d.rssi) : '—'); drawSpark(r.spark, d);
+      }
+      if (ui.devBody.children[i] !== r.tr) ui.devBody.insertBefore(r.tr, ui.devBody.children[i] || null);   // moves only when the order really changed
+    });
+    while (ui.devBody.children.length > list.length) ui.devBody.lastChild.remove();
+    for (const k of devRows.keys()) if (!book.get(k)) devRows.delete(k);
   }
 
   // ---- the two comparison plots ----
@@ -239,7 +264,7 @@ export function initTracePanel(o) {
   }
 
   function redraw() { for (const t of traces.list()) drawCard(t); renderDevices(); drawCompare(); }
-  function clear() { book.clear(); renderDevices(); drawCompare(); }
+  function clear() { book.clear(); devRows.clear(); ui.devBody.replaceChildren(); renderDevices(); drawCompare(); }
   renderCards(); renderChips(); renderDevices();
   return { onPacket, actionsFor, redraw, clear, renderDevices, letterOf: p => traces.letterOf(deviceKey(p)), traceDevice, tracePacket, untrace };
 }

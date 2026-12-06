@@ -624,7 +624,9 @@ header nav #themeToggle { font-weight: 400; margin-right: 6px; }
 .pkttable tbody tr[data-trace="D"] { --trace-row: #d946ef; }
 .pkttable tbody tr.pkt.selected td { background: var(--accent-dim); }
 .devtable td { vertical-align: middle; }
-.devtable td:first-child { display: flex; align-items: center; gap: 4px; }
+.devtable td:first-child { white-space: nowrap; }
+.devchips { display: inline-flex; gap: 4px; margin-right: 4px; vertical-align: middle; }
+.devchips:empty { display: none; }
 .devtable td:first-child button { padding: 1px 8px; font-size: 12px; font-weight: 400; }
 .devspark { display: block; width: 140px; height: 20px; }
 button.linklike { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-align: left; }

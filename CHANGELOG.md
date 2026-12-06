@@ -2,6 +2,14 @@
 
 ## [Unreleased] — task-first layout
 
+### Devices tab: steady rows
+
+- The Devices table is now updated in place instead of being rebuilt
+  several times a second, and rows stay in the order devices were first
+  heard (traced ones first) instead of re-sorting by last heard. Buttons no
+  longer move or get replaced under the pointer mid-click, and the tab costs
+  much less main-thread time.
+
 ### Markers and a taller spectrum
 
 - **Up to eight markers** (was two), numbered M1 to M8, with a **marker
