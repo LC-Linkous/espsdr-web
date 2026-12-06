@@ -8,9 +8,14 @@ conversation tests/protocol_baseline_test.mjs replays against the page's
 serial client. Use it on stock ESP-SDR and on this project's own firmware,
 on the same board, to show the two behave the same on the wire.
 
-    python3 tools/hw_baseline.py COM7                 (Windows)
-    python3 tools/hw_baseline.py /dev/ttyACM0         (Linux, macOS: /dev/cu.usbmodem…)
-    python3 tools/hw_baseline.py COM7 --json out.json (also save the result, e.g. for a hardware log)
+    python tools/hw_baseline.py COM7 --label "XIAO ESP32-S3, stock ESP-SDR"      (Windows)
+    python3 tools/hw_baseline.py /dev/ttyACM0 --label "…"      (Linux; macOS: /dev/cu.usbmodem…)
+
+Prints one line per step and saves the full result as JSON under
+hardware-log/ (named from the label and the time; --json PATH to choose).
+After the baseline it also records, without judging them: the replies to
+three read-only queries (TRANSPORT?, RANGE?, GAIN?) and the timing and CRC
+outcome of a run of captures (--captures N, default 20; 0 to skip).
 
 Needs pyserial:  python3 -m pip install pyserial
 Close the web page (and any serial monitor) first: one program per port.
@@ -25,7 +30,13 @@ FIXTURE = pathlib.Path(__file__).resolve().parent.parent / "fixtures" / "protoco
 class Link:
     def __init__(self, port, baud, timeout=3.0):
         import serial  # pyserial
-        self.s = serial.Serial(port, baud, timeout=0.05)
+        # Open with DTR and RTS released, as upstream's own tools do: on boards
+        # with a USB-UART bridge those lines drive the chip's reset and boot
+        # pins, and pyserial would otherwise assert both on open.
+        self.s = serial.Serial()
+        self.s.port, self.s.baudrate, self.s.timeout = port, baud, 0.05
+        self.s.dtr = self.s.rts = False
+        self.s.open()
         self.timeout = timeout
 
     def send(self, text):
@@ -96,6 +107,7 @@ def run(link, fx):
             if "binary" in step:
                 n = int(reply.split()[1]) * 2
                 data = link.read_exact(n, timeout=6.0)
+                row["capture_us"] = int(reply.split()[3])
                 want, got = int(reply.split()[2], 16), zlib.crc32(data) & 0xFFFFFFFF
                 row["reply"] += f"  + {len(data)} bytes"
                 if got != want:
@@ -115,12 +127,59 @@ def run(link, fx):
     return results
 
 
+def extras(link, fx, captures):
+    """Recorded, not judged: read-only queries, and how a run of captures goes on this link."""
+    out = {"queries": {}, "captures": None}
+    for cmd in ("TRANSPORT?", "RANGE?", "GAIN?"):
+        try:
+            link.send(cmd)
+            out["queries"][cmd] = link.line()
+            if out["queries"][cmd].startswith("ERR"):
+                link.sync()
+        except TimeoutError as e:
+            out["queries"][cmd] = f"(no reply: {e})"
+            link.sync()
+    step = next(s for s in fx["steps"] if s["id"] == "capture")
+    if captures > 0:
+        ok = crc_bad = timeouts = 0
+        secs, radio_us = [], []
+        for _ in range(captures):
+            t0 = time.monotonic()
+            try:
+                link.send(step["send"])
+                head = link.line().split()
+                data = link.read_exact(int(head[1]) * 2, timeout=6.0)
+                if zlib.crc32(data) & 0xFFFFFFFF == int(head[2], 16):
+                    ok += 1
+                    secs.append(time.monotonic() - t0)
+                    radio_us.append(int(head[3]))
+                else:
+                    crc_bad += 1
+                    link.sync()
+            except (TimeoutError, ValueError, IndexError):
+                timeouts += 1
+                link.sync()
+        mean = sum(secs) / len(secs) if secs else None
+        out["captures"] = {"command": step["send"], "asked": captures, "ok": ok, "crc_mismatch": crc_bad, "timeout_or_garbled": timeouts,
+                           "mean_seconds": round(mean, 4) if mean else None, "captures_per_second": round(1 / mean, 2) if mean else None,
+                           "min_seconds": round(min(secs), 4) if secs else None, "max_seconds": round(max(secs), 4) if secs else None,
+                           "radio_us_min_max": [min(radio_us), max(radio_us)] if radio_us else None}
+    try:
+        link.send("RELEASE")
+        link.line()
+    except TimeoutError:
+        pass
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("port")
     ap.add_argument("--fixture", default=str(FIXTURE))
     ap.add_argument("--baud", type=int, default=None, help="default: the fixture's (2000000)")
-    ap.add_argument("--json", dest="out", help="write the result here as JSON")
+    ap.add_argument("--label", default="", help='which board and firmware this is, e.g. "XIAO ESP32-S3, stock ESP-SDR"')
+    ap.add_argument("--captures", type=int, default=20, help="captures in the timing run after the baseline (default 20, 0 to skip)")
+    ap.add_argument("--json", dest="out", help="where to save the result (default: hardware-log/<label>-<time>.json)")
     a = ap.parse_args()
     fx = json.loads(pathlib.Path(a.fixture).read_text(encoding="utf-8"))
     try:
@@ -133,16 +192,37 @@ def main():
         results = run(link, fx)
     except TimeoutError as e:
         sys.exit(f"FAIL  {e}")
+    try:
+        extra = extras(link, fx, a.captures)
+    except TimeoutError as e:
+        extra = {"error": str(e)}
     mark = {True: "ok  ", False: "FAIL", None: "skip"}
     for r in results:
         print(f"{mark[r['ok']]}  {r['send']:<16} {r['reply'][:70]}{'   <- ' + r['why'] if r['why'] else ''}")
     failed = [r for r in results if r["ok"] is False]
     base = fx["baseline"]
     verdict = "matches" if not failed else f"DIFFERS from ({len(failed)} step{'s' if len(failed) != 1 else ''})"
-    print(f"\n{a.port} {verdict} protocol baseline {base['protocol']} @ {base['commit'][:7]}")
-    if a.out:
-        pathlib.Path(a.out).write_text(json.dumps({"port": a.port, "baseline": base, "when": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-                                                    "passed": not failed, "steps": results}, indent=2) + "\n", encoding="utf-8")
+    for cmd, reply in extra.get("queries", {}).items():
+        print(f"info  {cmd:<16} {reply[:70]}")
+    c = extra.get("captures")
+    if c:
+        print(f"info  {c['asked']} captures      {c['ok']} ok, {c['crc_mismatch']} CRC mismatch, {c['timeout_or_garbled']} timeout/garbled"
+              + (f"; {c['captures_per_second']} per second" if c["captures_per_second"] else ""))
+    print(f"\n{a.label or a.port}: {verdict} protocol baseline {base['protocol']} @ {base['commit'][:7]}")
+    import platform
+    try:
+        import serial
+        pyserial = serial.__version__
+    except Exception:
+        pyserial = None
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    slug = re.sub(r"[^a-z0-9]+", "-", a.label.lower()).strip("-") or "board"
+    out = pathlib.Path(a.out) if a.out else FIXTURE.parent.parent / "hardware-log" / f"{slug}-{stamp}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"label": a.label, "port": a.port, "baud": link.s.baudrate, "when": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                               "host": {"os": platform.platform(), "python": platform.python_version(), "pyserial": pyserial},
+                               "baseline": base, "passed": not failed, "steps": results, "extra": extra}, indent=2) + "\n", encoding="utf-8")
+    print(f"saved {out}")
     sys.exit(1 if failed else 0)
 
 
