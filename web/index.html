@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.9.0">
+<link rel="stylesheet" href="css/style.css?v=1.10.0">
 </head>
 <body>
 <div class="wrap">
@@ -390,8 +390,8 @@
   <h3 class="subhead selftesthead">Hardware self-test</h3>
   <p class="hint">Runs a fixed sequence on the connected board and writes what it saw to one JSON file: capture rate at every
     sample rate and where the time goes, a sweep of three 2.4 GHz and all 5 GHz Wi‑Fi channels, 5 GHz header decoding with the raw
-    captures kept as a recording, then Interrupt and Reset. <strong>It retunes the radio and reboots the board</strong>, and the page's
-    captures pause while it runs (about three minutes). On a board without 5 GHz the sweep still runs, to show it completes without errors.
+    captures kept as a recording, a check of the BLE, 802.11b and 802.15.4 decoders on their own channels, then Interrupt and Reset. <strong>It retunes the radio and reboots the board</strong>, and the page's
+    captures pause while it runs (about four minutes). <em>Decoder check only</em> runs just that one step, in under a minute: use it again whenever a device you want to test against happens to be active. On a board without 5 GHz the sweep still runs, to show it completes without errors.
     The recording contains whatever was on the air, including other people's device addresses: share it privately, not in a public issue.</p>
   <div class="logrow selftestrow">
     <label class="inline" title="Used in the file names, e.g. xiao-esp32-c5">Board label <input type="text" id="stLabel" placeholder="xiao-esp32-c5" size="16"></label>
@@ -401,9 +401,10 @@
   </div>
   <div class="logrow">
     <button id="stRun" class="small primary" disabled>Run self-test</button>
+    <button id="stDecoders" class="small" disabled title="Only the decoder check: BLE on 37/38/39, 802.11b on Wi‑Fi 1/6/11, 802.15.4 on channels 11 to 26. No reset.">Decoder check only</button>
     <button id="stCancel" class="small" hidden>Cancel</button>
     <button id="stDownload" class="small" disabled>Download JSON</button>
-    <button id="stRecording" class="small" disabled>Download 5 GHz recording (.sigmf)</button>
+    <button id="stRecording" class="small" disabled>Download recordings (.tar)</button>
     <span id="stStatus" class="recstatus" role="status"></span>
   </div>
   <ul id="stSummary" class="stsummary"></ul>
@@ -451,6 +452,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.9.0"></script>
+<script type="module" src="js/app.js?v=1.10.0"></script>
 </body>
 </html>

@@ -16,12 +16,23 @@
 import { $ } from '../plot/dom.js';
 import { decodeFrame } from '../decode/pipeline.js';
 import { WIFI5_CHANNELS } from '../decode/ieee80211g.js';
-import { SigmfRecorder } from '../record/sigmf.js';
+import { SigmfRecorder, tar } from '../record/sigmf.js';
 import { receives, supports5GHz, rangeText } from '../device/ranges.js';
+import { preferredRate, hopPlan, hopOffset } from './packets.js';
 
-export const SELFTEST_FORMAT = 3;      // 2: the sweep decodes as it goes and ranks channels by activity, not by peak. 3: decodable sweep rate on every chip; fixed OFDM decoder
+export const SELFTEST_FORMAT = 4;      // 4: decoder check (BLE, 802.11b, 802.15.4); recordings come as one bundle      // 2: the sweep decodes as it goes and ranks channels by activity, not by peak. 3: decodable sweep rate on every chip; fixed OFDM decoder
 const IDENTITY_COMMANDS = ['INFO', 'CAPS', 'VERSION?', 'LIMITS?', 'GAIN?'];
 const REFERENCE_24 = [{ ch: 1, mhz: 2412 }, { ch: 6, mhz: 2437 }, { ch: 11, mhz: 2462 }];
+// The decoder check: how long each checksum-protected decoder listens per channel. The channels and the
+// tuning offset are the page's own (hopPlan, hopOffset), so this tests what the Decode presets really do.
+const DECODER_CHECKS = [
+  { id: 'ble-adv', name: 'BLE advertising', file: 'ble', secondsPerChannel: 3.5, hint: 'Nothing with a good checksum: with a phone or watch nearby there should be some within seconds.',
+  },
+  { id: 'wifi-dsss', name: 'Wi‑Fi 802.11b', file: 'wifi-b', secondsPerChannel: 3.5, hint: 'Nothing with a good checksum: this needs a 2.4 GHz access point that still sends 1 or 2 Mbit/s beacons; many newer ones do not.',
+  },
+  { id: 'ieee802154', name: '802.15.4 (Zigbee / Thread)', file: '802154', secondsPerChannel: 0.7, hint: 'Nothing with a good checksum: this needs a Zigbee or Thread device that is talking; without one this result means nothing.',
+  },
+];
 const SWEEP_RATE = 20e6;                 // one 20 MHz channel per capture, as the OFDM decoder wants it
 
 const now = () => performance.now();
@@ -43,18 +54,21 @@ export function spectrumStats(bins) {
  * @param o.session    { simulated, replay }
  * @param o.settings   () => the page's current capture settings
  * @param o.pageRate   async seconds => { captures, seconds }: let the page's own loop run and count (optional)
- * @param o.options    { label, apChannel, apWidth, reset: bool, secondsPerRate, sweepCaptures, decodeSeconds, keepCaptures }
+ * @param o.options    { label, apChannel, apWidth, reset: bool, only: 'decoders' | null, secondsPerRate, sweepCaptures, decodeSeconds, decoderScale, keepCaptures }
  * @param o.progress   (text) => void
  * @param o.cancelled  () => bool
- * @returns { report, recording: {name, bytes} | null }
+ * @returns { report, recording: {name, bytes} | null }   one .tar holding a .sigmf archive per recording made
  */
 export async function runSelfTest({ radio, session = {}, settings, pageRate = null, options = {}, progress = () => {}, cancelled = () => false, version = 'dev' }) {
-  const opt = { label: '', apChannel: null, apWidth: null, reset: true, secondsPerRate: 3, sweepCaptures: 8, decodeSeconds: null, keepCaptures: 50, ...options };
+  const opt = { label: '', apChannel: null, apWidth: null, reset: true, secondsPerRate: 3, sweepCaptures: 8, decodeSeconds: null, decoderScale: 1, only: null, keepCaptures: 50, ...options };
+  const full = opt.only !== 'decoders';                    // "decoder check only" skips the timing, sweep, interrupt and reset steps
+  const who = (opt.label || radio.family || 'board').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const recordings = [];
   const family = radio.family ?? null, base = settings(), live = typeof radio.send === 'function';
   const has5 = supports5GHz(family);
   const report = {
     tool: 'espsdr-web', kind: 'self-test', format: SELFTEST_FORMAT, version,
-    generated: new Date().toISOString(), label: opt.label || null,
+    generated: new Date().toISOString(), label: opt.label || null, scope: opt.only === 'decoders' ? 'decoder check only' : 'full',
     page: typeof location !== 'undefined' ? location.href : null,
     browser: typeof navigator !== 'undefined' ? { userAgent: navigator.userAgent, hardwareConcurrency: navigator.hardwareConcurrency ?? null } : null,
     board: { device: radio.deviceName ?? null, family, protocol: radio.protocol ?? null, build: radio.build ?? null, caps: radio.caps ? [...radio.caps] : null,
@@ -78,9 +92,9 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
   }
 
   // ---- 2. capture rate: every sample rate, both sample depths, nothing drawn ----
-  steps.rates = [];
+  if (full) steps.rates = [];
   const rates = (radio.rxRates?.length ? radio.rxRates : [base.rate]).slice().sort((a, b) => a - b);
-  for (const bits of [8, 10]) for (const rate of rates) {
+  for (const bits of full ? [8, 10] : []) for (const rate of rates) {
     if (stop()) break;
     progress(`Capture rate: ${rate / 1e6} MS/s, ${bits}-bit…`);
     const row = { rate, bits, captures: 0, errors: 0, retries: 0 }, t = { setupMs: [], waitMs: [], readMs: [], dspMs: [], totalMs: [], captureUs: [] };
@@ -101,14 +115,14 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
     steps.rates.push(row);
     if (radio.failed) break;
   }
-  {
+  if (full) {
     const ok = steps.rates.filter(r => r.captures), at = r => `${r.perSecond}/s at ${r.rate / 1e6} MS/s ${r.bits}-bit`;
     if (ok.length) { const best = ok.reduce((a, b) => b.perSecond > a.perSecond ? b : a), worst = ok.reduce((a, b) => b.perSecond < a.perSecond ? b : a); say(`Capture rate with nothing drawn: ${at(worst)} to ${at(best)}.`); }
     else say('Capture rate: no capture succeeded.');
   }
 
   // ---- 3. the same through the page's own loop (drawing, recording hooks, decoder as set) ----
-  if (pageRate && !stop() && !radio.failed) {
+  if (full && pageRate && !stop() && !radio.failed) {
     progress('Capture rate through the page\'s own loop (5 s)…');
     try {
       const r = await pageRate(5);
@@ -122,13 +136,12 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
   // The firmware accepts any frequency on any chip, so a board that cannot
   // receive at 5 GHz still returns captures. Passing here means: every
   // capture came back, on time, and the levels were recorded for comparison.
-  steps.sweep = { rate: SWEEP_RATE, bits: 8, capturesPerChannel: opt.sweepCaptures, channels: [] };
+  if (full) steps.sweep = { rate: SWEEP_RATE, bits: 8, capturesPerChannel: opt.sweepCaptures, channels: [] };
   // The OFDM decoder needs a capture rate that is a whole multiple of 20 MS/s: 20 where the chip has it (C5),
   // else 40 (C3, S3: their 16 MS/s cannot be decoded, which made this step meaningless on the first runs).
   const sweepRate = rates.find(r => r % SWEEP_RATE === 0) ?? rates.reduce((a, b) => Math.abs(b - SWEEP_RATE) < Math.abs(a - SWEEP_RATE) ? b : a);
-  steps.sweep.decodable = sweepRate % SWEEP_RATE === 0;
-  steps.sweep.rate = sweepRate;
-  const plan = [...REFERENCE_24.map(c => ({ ...c, band: '2.4' })), ...WIFI5_CHANNELS.map(c => ({ ch: c.ch, mhz: c.mhz, band: '5' }))];
+  if (full) { steps.sweep.decodable = sweepRate % SWEEP_RATE === 0; steps.sweep.rate = sweepRate; }
+  const plan = !full ? [] : [...REFERENCE_24.map(c => ({ ...c, band: '2.4' })), ...WIFI5_CHANNELS.map(c => ({ ch: c.ch, mhz: c.mhz, band: '5' }))];
   for (const c of plan) {
     if (stop() || radio.failed) break;
     progress(`Sweep: ${c.band} GHz channel ${c.ch} (${c.mhz} MHz)…`);
@@ -148,7 +161,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
     });
     steps.sweep.channels.push(row);
   }
-  {
+  if (full) {
     const five = steps.sweep.channels.filter(c => c.band === '5'), ref = steps.sweep.channels.filter(c => c.band === '2.4');
     // Most active = most frame headers, then the largest share of the span above the floor.
     // Not the tallest peak: a narrow spur is tall, and a spur is not a network.
@@ -164,8 +177,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
   }
 
   // ---- 5. decode on one 5 GHz channel, and keep the raw captures ----
-  let recording = null;
-  if (!stop() && !radio.failed) {
+  if (full && !stop() && !radio.failed) {
     const want = WIFI5_CHANNELS.find(c => c.ch === Number(opt.apChannel)) || WIFI5_CHANNELS.find(c => c.ch === steps.sweep.busiest5) || WIFI5_CHANNELS[0];
     const seconds = opt.decodeSeconds ?? (has5 ? 20 : 8);
     progress(`Decoding OFDM headers on 5 GHz channel ${want.ch} for ${seconds} s…`);
@@ -194,15 +206,70 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
     say(`Decode on 5 GHz channel ${want.ch}: ${d.frames} OFDM frame header${d.frames === 1 ? '' : 's'} in ${d.captures} captures` + (d.frames ? ` (rates ${Object.keys(d.byRateMbps).join(', ')} Mbit/s).` : '.'));
     if (rec.count) {
       try {
-        recording = rec.toArchive(`espsdr-selftest-5ghz-ch${want.ch}-${(opt.label || family || 'board').toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        const recording = rec.toArchive(`espsdr-selftest-5ghz-ch${want.ch}-${who}`,
           { 'core:description': `espsdr-web self-test: ${rec.count} bursts on 5 GHz channel ${want.ch} (${want.mhz} MHz)`, 'espsdr:selftest': { family, frames: d.frames } });
-        d.recording = { name: recording.name, captures: rec.count };
+        recordings.push(recording); d.recording = { name: recording.name, captures: rec.count };
       } catch (e) { d.recordingError = message(e); }
     }
   }
 
-  // ---- 6. interrupt in the middle of a capture ----
+
+  // ---- 6. decoder check: the three checksum-protected decoders on real air ----
+  // Each visits its own channels at the rate the page would pick for it. A
+  // checksum cannot be passed by accident, so "packets with a good checksum"
+  // is proof the decoder works on this board; "found but failed" against it
+  // shows how much is being lost. Captures that held something are kept.
   if (!stop() && !radio.failed) {
+    steps.decoders = {};
+    for (const plan of DECODER_CHECKS) {
+      if (stop() || radio.failed) break;
+      const rate = preferredRate(plan.id, rates);
+      const d = { name: plan.name, rate, seconds: 0, captures: 0, errors: 0, found: 0, good: 0, bad: 0, devices: 0, types: {}, channels: [] };
+      steps.decoders[plan.id] = d;
+      if (!rate) { d.skipped = 'no capture rate this decoder can use'; say(`${plan.name}: skipped, this board has no capture rate the decoder can use.`); continue; }
+      const seen = new Set(), keptHit = [], keptPlain = [], t0 = now();
+      const off = hopOffset(plan.id);
+      d.tunedOffsetMHz = off;
+      for (const c of hopPlan(plan.id, 2440)) {
+        if (stop() || radio.failed) break;
+        progress(`${plan.name}: listening on channel ${c.ch} (${c.mhz} MHz)…`);
+        const row = { ch: c.ch, mhz: c.mhz, captures: 0, found: 0, good: 0, bad: 0 }, c0 = now();
+        while (now() - c0 < plan.secondsPerChannel * opt.decoderScale * 1000 && d.errors < 3 && !cancelled()) {
+          try {
+            const cap = await capture({ frequency: c.mhz + off, rate, bits: 8 });
+            row.captures++;
+            let r; try { r = decodeFrame({ iq: cap.iq, rateHz: cap.rate, centerHz: cap.frequency * 1e6, t: Date.now() / 1000 }, plan.id); }
+            catch (e) { d.decodeErrors = (d.decodeErrors || 0) + 1; d.decodeError = message(e); continue; }
+            const good = r.packets.filter(p => p.crcOk && !p.truncated), bad = r.packets.length - good.length + (r.crcFails || 0);
+            row.found += Math.max(r.detections || 0, r.packets.length); row.good += good.length; row.bad += bad;
+            for (const p of good) { if (p.addr && p.addr !== '—') seen.add(p.addr); d.types[p.type] = (d.types[p.type] || 0) + 1; }
+            // keep what held something first; a few plain captures show the noise the decoder was working in
+            const keep = { ...cap, t: Date.now() / 1000 };
+            if (r.packets.length || r.detections) { if (keptHit.length < opt.keepCaptures) keptHit.push(keep); }
+            else if (keptPlain.length < 6) keptPlain.push(keep);
+          } catch (e) { d.errors++; d.lastError = message(e); if (radio.failed) break; }
+        }
+        d.channels.push(row);
+      }
+      d.seconds = round((now() - t0) / 1000, 1);
+      for (const k of ['captures', 'found', 'good', 'bad']) d[k] = d.channels.reduce((n, r) => n + r[k], 0);
+      d.devices = seen.size;                                  // a count only: addresses stay out of the report
+      const where = d.channels.filter(r => r.good).map(r => `${r.ch}: ${r.good}`).join(', ');
+      say(`${plan.name}: ${d.good} packet${d.good === 1 ? '' : 's'} with a good checksum` + (d.devices ? ` from ${d.devices} address${d.devices === 1 ? '' : 'es'}` : '')
+        + `, ${d.bad} found but failed, in ${d.captures} captures` + (where ? ` (channel ${where}).` : '.') + (d.good ? '' : ` ${plan.hint}`));
+      const caps = [...keptHit, ...keptPlain].slice(0, opt.keepCaptures);
+      if (caps.length) {
+        try {
+          const rec = new SigmfRecorder(); rec.start(); for (const c of caps) rec.push(c);
+          const a = rec.toArchive(`espsdr-selftest-${plan.file}-${who}`, { 'core:description': `espsdr-web self-test: ${plan.name}, ${keptHit.length} captures that held something and ${caps.length - keptHit.length} that did not`, 'espsdr:selftest': { family, decoder: plan.id, good: d.good, bad: d.bad } });
+          recordings.push(a); d.recording = { name: a.name, captures: caps.length, withSignal: keptHit.length };
+        } catch (e) { d.recordingError = message(e); }
+      }
+    }
+  }
+
+  // ---- 7. interrupt in the middle of a capture ----
+  if (full && !stop() && !radio.failed) {
     if (typeof radio.interrupt !== 'function' || !live) steps.interrupt = { skipped: 'simulator: there is no link to interrupt' };
     else {
       progress('Interrupting a capture in flight…');
@@ -218,8 +285,8 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
     }
   }
 
-  // ---- 7. reset, last: on some USB ports the port goes away with the reboot ----
-  if (!stop() && !radio.failed) {
+  // ---- 8. reset, last: on some USB ports the port goes away with the reboot ----
+  if (full && !stop() && !radio.failed) {
     if (!opt.reset) steps.reset = { skipped: 'not selected' };
     else if (typeof radio.reset !== 'function' || !live) steps.reset = { skipped: 'simulator: there is no board to reset' };
     else {
@@ -238,42 +305,47 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
   if (radio.failed) say('The link was lost during the test: ' + message(radio.failed));
   report.health = radio.health ? { ...radio.health } : null;
   if (report.cancelled) say('Cancelled before the end; the steps above are complete as far as they go.');
+  // One file to hand over: a .tar holding each recording as its own .sigmf archive (extract one to replay it in the page).
+  const recording = recordings.length ? { name: `espsdr-selftest-recordings-${who}-${report.generated.replace(/[:T]/g, '-').slice(0, 19)}.tar`, bytes: tar(recordings.map(r => ({ name: r.name, bytes: r.bytes }))), files: recordings.map(r => r.name) } : null;
+  report.recordings = recording ? recording.files : [];
   return { report, recording };
 }
 
 /** The Diagnostics-tab UI. `run(options, progress, cancelled)` is supplied by the page and wraps runSelfTest. */
 export function initSelfTest({ log, session, run }) {
-  const ui = { run: $('#stRun'), cancel: $('#stCancel'), json: $('#stDownload'), rec: $('#stRecording'), status: $('#stStatus'), summary: $('#stSummary'),
+  const ui = { run: $('#stRun'), quick: $('#stDecoders'), cancel: $('#stCancel'), json: $('#stDownload'), rec: $('#stRecording'), status: $('#stStatus'), summary: $('#stSummary'),
     label: $('#stLabel'), ch: $('#stApChannel'), width: $('#stApWidth'), reset: $('#stReset') };
   let busy = false, cancel = false, result = null;
   const urls = [];
   function refresh() {
-    ui.run.disabled = busy || !session.connected || session.replay;
+    ui.run.disabled = ui.quick.disabled = busy || !session.connected || session.replay;
     ui.cancel.hidden = !busy; ui.json.disabled = busy || !result; ui.rec.disabled = busy || !result?.recording;
-    if (!busy && !result) ui.status.textContent = session.replay ? 'Replaying: there is no board to test.' : session.connected ? 'Ready. Takes about three minutes; the page\'s captures pause while it runs.' : 'Connect a board first (the simulator works too, as a dry run).';
+    if (!busy && !result) ui.status.textContent = session.replay ? 'Replaying: there is no board to test.' : session.connected ? 'Ready. The full test takes about four minutes, the decoder check alone under a minute; the page\'s captures pause while it runs.' : 'Connect a board first (the simulator works too, as a dry run).';
   }
   function download(name, bytes, type) {
     const url = URL.createObjectURL(new Blob([bytes], { type })); urls.push(url); while (urls.length > 4) URL.revokeObjectURL(urls.shift());
     const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     log(`[self-test] ${name}`);
   }
-  ui.run.addEventListener('click', async () => {
+  const start = async only => {
     if (busy) return;
     busy = true; cancel = false; result = null; ui.summary.replaceChildren(); refresh();
     log('[self-test] started');
     try {
-      result = await run({ label: ui.label.value.trim(), apChannel: ui.ch.value ? Number(ui.ch.value) : null, apWidth: ui.width.value ? Number(ui.width.value) : null, reset: ui.reset.checked },
+      result = await run({ label: ui.label.value.trim(), apChannel: ui.ch.value ? Number(ui.ch.value) : null, apWidth: ui.width.value ? Number(ui.width.value) : null, reset: ui.reset.checked, only },
         text => { ui.status.textContent = text; }, () => cancel);
       for (const line of result.report.summary) { const li = document.createElement('li'); li.textContent = line; ui.summary.appendChild(li); log('[self-test] ' + line); }
-      ui.status.textContent = (result.report.cancelled ? 'Cancelled. ' : 'Done. ') + 'Download the JSON' + (result.recording ? ' and the 5 GHz recording.' : '.');
+      ui.status.textContent = (result.report.cancelled ? 'Cancelled. ' : 'Done. ') + 'Download the JSON' + (result.recording ? ` and the recordings (${result.recording.files.length} in one file).` : '.');
     } catch (e) { ui.status.textContent = 'Self-test failed: ' + message(e); log('⚠ [self-test] ' + message(e)); }
     busy = false; refresh();
-  });
+  };
+  ui.run.addEventListener('click', () => start(null));
+  ui.quick.addEventListener('click', () => start('decoders'));
   ui.cancel.addEventListener('click', () => { cancel = true; ui.status.textContent = 'Cancelling after the current step…'; });
   ui.json.addEventListener('click', () => {
     if (!result) return;
     const r = result.report, who = (r.label || r.board.family || 'board').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    download(`espsdr-selftest-${who}-${r.generated.replace(/[:T]/g, '-').slice(0, 19)}.json`, JSON.stringify(r, null, 1), 'application/json');
+    download(`espsdr-selftest-${r.scope === 'full' ? '' : 'decoders-'}${who}-${r.generated.replace(/[:T]/g, '-').slice(0, 19)}.json`, JSON.stringify(r, null, 1), 'application/json');
   });
   ui.rec.addEventListener('click', () => { if (result?.recording) download(result.recording.name, result.recording.bytes, 'application/x-tar'); });
   refresh();

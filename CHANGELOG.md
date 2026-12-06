@@ -2,6 +2,21 @@
 
 ## [Unreleased] — task-first layout
 
+### Self-test: decoder check
+
+- New step, and a **Decoder check only** button that runs just this step in
+  about 35 s with no reset: BLE advertising on 37 / 38 / 39, Wi-Fi 802.11b on
+  1 / 6 / 11 and 802.15.4 on channels 11 to 26, each at the rate and tuning
+  offset the page's own Decode presets use. Per decoder and per channel it
+  logs captures, things found, packets with a good checksum and packets that
+  failed it, plus a count of distinct addresses (never the addresses).
+- Captures that held something are kept (up to 50 per decoder, plus a few
+  quiet ones) as one recording per decoder.
+- All recordings of a run now download as **one `.tar`** holding a `.sigmf`
+  archive each. Report format 4: `steps.decoders`, `scope`, `recordings`.
+- The test plays the committed BLE and 802.15.4 fixtures through a fake radio,
+  so the check itself is checked against known packets.
+
 ### Wi-Fi OFDM decoder: it had never decoded a real frame
 
 - **The convolutional code was wrong.** The generators 133/171 (octal) were

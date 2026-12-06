@@ -33,6 +33,8 @@ const DECODER_NOTE = {
 // narrow signal. Wide OFDM is the exception: it leaves its DC subcarrier null,
 // so it tunes dead-centre and the spike lands on an unused bin.
 const HOP_OFFSET = { 'wifi-ofdm': 0 }, HOP_OFFSET_DEFAULT = 2;
+/** How far off a channel's centre the radio is tuned for a decoder, in MHz (keeps the chip's DC spike out of the channel). */
+export const hopOffset = decoder => HOP_OFFSET[decoder] ?? HOP_OFFSET_DEFAULT;
 
 const MAX_KEPT = 5000;     // packets kept for export
 const MAX_ROWS = 200;      // rows shown
