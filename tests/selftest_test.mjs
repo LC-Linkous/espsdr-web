@@ -79,6 +79,7 @@ const quick = { secondsPerRate: 0.05, sweepCaptures: 2, decodeSeconds: 0.4, keep
   assert.ok(!JSON.stringify(report).match(/([0-9A-F]{2}:){5}[0-9A-F]{2}/i), 'no device addresses in the report');
   assert.ok(report.summary.some(l => /^BLE advertising: \d+ packets? with a good checksum from \d+ address/.test(l)));
   assert.ok(report.summary.some(l => /^Wi‑Fi 802.11b: 0 packets .* still sends 1 or 2 Mbit\/s beacons/.test(l)));
+  assert.equal(dc['ble-adv'].captureMs, 1.02); assert.ok(dc['ble-adv'].channels.every(c => c.cutOff === 0));
   assert.equal(report.steps.interrupt.ok, true); assert.equal(report.steps.interrupt.captureInFlight, 'INTERRUPTED'); assert.equal(report.steps.interrupt.captureAfter, true);
   assert.equal(report.steps.reset.ok, true); assert.equal(report.steps.reset.captureAfter, true);
   assert.ok(report.summary.some(l => /not known to receive at 5 GHz/.test(l))); assert.ok(report.summary.some(l => /^Reset: the board was back/.test(l)));

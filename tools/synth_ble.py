@@ -34,7 +34,10 @@ PDU_TYPES = {0: "ADV_IND", 2: "ADV_NONCONN_IND", 6: "ADV_SCAN_IND"}
 
 
 def whiten_bits(bits, channel):
-    lfsr = 0x40 | channel
+    # position 0 = 1, positions 1..6 = channel index, MSB first (Core Vol 6 Part B 3.2);
+    # this register outputs bit 6, so the channel goes in bit-reversed
+    rev = int(f"{channel:06b}"[::-1], 2)
+    lfsr = 1 | (rev << 1)
     out = bits.copy()
     for k in range(len(bits)):
         if lfsr & 0x40:

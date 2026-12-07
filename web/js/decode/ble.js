@@ -17,8 +17,8 @@
  *
  * Bit conventions (Bluetooth Core Vol 6 Part B): everything is transmitted
  * LSB first except the 24-bit CRC, which goes MSB first. Whitening runs over
- * PDU + CRC in transmission order: 7-bit LFSR, x^7 + x^4 + 1, seeded with
- * 0x40 | channel index.
+ * PDU + CRC in transmission order: 7-bit LFSR, x^7 + x^4 + 1, seeded from
+ * the channel index (see whitenBits).
  */
 
 import { channelize, fmDemod, mean } from './dsp.js';
@@ -37,7 +37,16 @@ const COMPANIES = { 0x0006: 'Microsoft', 0x004c: 'Apple', 0x0075: 'Samsung', 0x0
 
 /** Whiten/dewhiten a bit array (transmission order) in place. */
 export function whitenBits(bits, channel) {
-  let lfsr = 0x40 | channel;
+  // Seed (Core Vol 6 Part B 3.2): position 0 is 1, positions 1 to 6 hold the
+  // channel index with its most significant bit in position 1. This register
+  // shifts towards bit 6 and outputs bit 6, so bit k is position k and the
+  // channel goes in bit-reversed. (Until December 2026 this was 0x40 | channel,
+  // and the fixture generator had the same seed, so the tests passed and no
+  // real packet ever passed its CRC. Found from a recording on an ESP32-S3:
+  // 100 access addresses found, 0 good CRCs; with the seed fixed, 30 of the
+  // 50 kept captures hold a packet with a good CRC-24.)
+  let rev = 0; for (let k = 0; k < 6; k++) rev |= ((channel >> k) & 1) << (5 - k);
+  let lfsr = 1 | (rev << 1);
   for (let k = 0; k < bits.length; k++) {
     if (lfsr & 0x40) { bits[k] ^= 1; lfsr = ((lfsr << 1) ^ 0x11) & 0x7f; }
     else lfsr = (lfsr << 1) & 0x7f;

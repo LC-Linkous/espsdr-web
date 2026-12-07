@@ -2,6 +2,25 @@
 
 ## [Unreleased] — task-first layout
 
+### BLE decoder: wrong whitening seed
+
+- **No real BLE packet had ever passed its CRC.** The whitening register was
+  seeded with `0x40 | channel`; the specification puts a 1 in position 0 and
+  the channel index, most significant bit first, in positions 1 to 6, which
+  for this register is the channel bit-reversed. The fixture generator
+  (`tools/synth_ble.py`) had the same seed, so the tests passed. The first
+  decoder check on an ESP32-S3 showed it: 100 access addresses found, 0 good
+  CRCs. With the seed fixed, the same recording holds 30 packets with a good
+  CRC-24 from 22 addresses, and the whitening sequence for channel 37 matches
+  the published one (`8D D2 57 A1 3D A7 66 B0`), now a test.
+- `fixtures/ble_adv_15db` regenerated. `web/classic/` gets the corrected seed
+  and nothing else.
+- **802.11b is confirmed on real air** by the same run: ACK, RTS and CTS
+  frames with a good FCS. Beacons are recognised but are longer than one
+  capture (1.02 ms at 16 MS/s), so they can never be checked.
+- Self-test format 5: the decoder check reports packets cut off by the end of
+  the capture separately from checksum failures, and the capture length.
+
 ### Self-test: decoder check
 
 - New step, and a **Decoder check only** button that runs just this step in

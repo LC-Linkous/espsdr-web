@@ -11,6 +11,13 @@ import { decodeFrame } from '../web/js/decode/pipeline.js';
 import { toPcap, toJson } from '../web/js/decode/export.js';
 
 // ---- unit checks: the spec plumbing ----
+// The whitening sequence itself, against the published one for channel 37
+// (the bytes every from-scratch BLE advertiser XORs with): 8D D2 57 A1 3D A7 66 B0.
+{
+  const w = whitenBits(new Array(64).fill(0), 37), bytes = [];
+  for (let i = 0; i < 8; i++) { let v = 0; for (let k = 0; k < 8; k++) v |= w[i * 8 + k] << k; bytes.push(v); }
+  assert.deepEqual(bytes, [0x8d, 0xd2, 0x57, 0xa1, 0x3d, 0xa7, 0x66, 0xb0], 'channel 37 whitening sequence');
+}
 // whitening is an XOR stream: applying it twice is the identity
 const bits = Uint8Array.from({ length: 64 }, (_, k) => (k * 7) & 1);
 const w = whitenBits(bits.slice(), 37);

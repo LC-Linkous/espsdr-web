@@ -20,7 +20,7 @@ import { SigmfRecorder, tar } from '../record/sigmf.js';
 import { receives, supports5GHz, rangeText } from '../device/ranges.js';
 import { preferredRate, hopPlan, hopOffset } from './packets.js';
 
-export const SELFTEST_FORMAT = 4;      // 4: decoder check (BLE, 802.11b, 802.15.4); recordings come as one bundle      // 2: the sweep decodes as it goes and ranks channels by activity, not by peak. 3: decodable sweep rate on every chip; fixed OFDM decoder
+export const SELFTEST_FORMAT = 5;      // 5: decoder check separates packets cut off by the capture from checksum failures      // 4: decoder check (BLE, 802.11b, 802.15.4); recordings come as one bundle      // 2: the sweep decodes as it goes and ranks channels by activity, not by peak. 3: decodable sweep rate on every chip; fixed OFDM decoder
 const IDENTITY_COMMANDS = ['INFO', 'CAPS', 'VERSION?', 'LIMITS?', 'GAIN?'];
 const REFERENCE_24 = [{ ch: 1, mhz: 2412 }, { ch: 6, mhz: 2437 }, { ch: 11, mhz: 2462 }];
 // The decoder check: how long each checksum-protected decoder listens per channel. The channels and the
@@ -224,7 +224,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
     for (const plan of DECODER_CHECKS) {
       if (stop() || radio.failed) break;
       const rate = preferredRate(plan.id, rates);
-      const d = { name: plan.name, rate, seconds: 0, captures: 0, errors: 0, found: 0, good: 0, bad: 0, devices: 0, types: {}, channels: [] };
+      const d = { name: plan.name, rate, seconds: 0, captures: 0, errors: 0, found: 0, good: 0, bad: 0, cutOff: 0, devices: 0, types: {}, channels: [] };
       steps.decoders[plan.id] = d;
       if (!rate) { d.skipped = 'no capture rate this decoder can use'; say(`${plan.name}: skipped, this board has no capture rate the decoder can use.`); continue; }
       const seen = new Set(), keptHit = [], keptPlain = [], t0 = now();
@@ -233,15 +233,16 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
       for (const c of hopPlan(plan.id, 2440)) {
         if (stop() || radio.failed) break;
         progress(`${plan.name}: listening on channel ${c.ch} (${c.mhz} MHz)…`);
-        const row = { ch: c.ch, mhz: c.mhz, captures: 0, found: 0, good: 0, bad: 0 }, c0 = now();
+        const row = { ch: c.ch, mhz: c.mhz, captures: 0, found: 0, good: 0, bad: 0, cutOff: 0 }, c0 = now();
         while (now() - c0 < plan.secondsPerChannel * opt.decoderScale * 1000 && d.errors < 3 && !cancelled()) {
           try {
             const cap = await capture({ frequency: c.mhz + off, rate, bits: 8 });
             row.captures++;
             let r; try { r = decodeFrame({ iq: cap.iq, rateHz: cap.rate, centerHz: cap.frequency * 1e6, t: Date.now() / 1000 }, plan.id); }
             catch (e) { d.decodeErrors = (d.decodeErrors || 0) + 1; d.decodeError = message(e); continue; }
-            const good = r.packets.filter(p => p.crcOk && !p.truncated), bad = r.packets.length - good.length + (r.crcFails || 0);
-            row.found += Math.max(r.detections || 0, r.packets.length); row.good += good.length; row.bad += bad;
+            const good = r.packets.filter(p => p.crcOk && !p.truncated), cut = r.packets.filter(p => p.truncated).length;
+            const bad = r.packets.length - good.length - cut + (r.crcFails || 0);
+            row.found += Math.max(r.detections || 0, r.packets.length); row.good += good.length; row.bad += bad; row.cutOff += cut;
             for (const p of good) { if (p.addr && p.addr !== '—') seen.add(p.addr); d.types[p.type] = (d.types[p.type] || 0) + 1; }
             // keep what held something first; a few plain captures show the noise the decoder was working in
             const keep = { ...cap, t: Date.now() / 1000 };
@@ -252,11 +253,12 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
         d.channels.push(row);
       }
       d.seconds = round((now() - t0) / 1000, 1);
-      for (const k of ['captures', 'found', 'good', 'bad']) d[k] = d.channels.reduce((n, r) => n + r[k], 0);
+      d.captureMs = round(16380 / rate * 1000, 2);           // how long one capture listens: a packet longer than this can never fit
+      for (const k of ['captures', 'found', 'good', 'bad', 'cutOff']) d[k] = d.channels.reduce((n, r) => n + r[k], 0);
       d.devices = seen.size;                                  // a count only: addresses stay out of the report
       const where = d.channels.filter(r => r.good).map(r => `${r.ch}: ${r.good}`).join(', ');
       say(`${plan.name}: ${d.good} packet${d.good === 1 ? '' : 's'} with a good checksum` + (d.devices ? ` from ${d.devices} address${d.devices === 1 ? '' : 'es'}` : '')
-        + `, ${d.bad} found but failed, in ${d.captures} captures` + (where ? ` (channel ${where}).` : '.') + (d.good ? '' : ` ${plan.hint}`));
+        + `, ${d.bad} failed it, ${d.cutOff} ran past the end of the ${d.captureMs} ms capture, in ${d.captures} captures` + (where ? ` (channel ${where}).` : '.') + (d.good ? '' : ` ${plan.hint}`));
       const caps = [...keptHit, ...keptPlain].slice(0, opt.keepCaptures);
       if (caps.length) {
         try {

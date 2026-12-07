@@ -37,7 +37,9 @@ const COMPANIES = { 0x0006: 'Microsoft', 0x004c: 'Apple', 0x0075: 'Samsung', 0x0
 
 /** Whiten/dewhiten a bit array (transmission order) in place. */
 export function whitenBits(bits, channel) {
-  let lfsr = 0x40 | channel;
+  // the one fix made to this backup: the seed is 1 plus the channel index bit-reversed, not 0x40 | channel
+  let rev = 0; for (let k = 0; k < 6; k++) rev |= ((channel >> k) & 1) << (5 - k);
+  let lfsr = 1 | (rev << 1);
   for (let k = 0; k < bits.length; k++) {
     if (lfsr & 0x40) { bits[k] ^= 1; lfsr = ((lfsr << 1) ^ 0x11) & 0x7f; }
     else lfsr = (lfsr << 1) & 0x7f;
