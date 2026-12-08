@@ -99,3 +99,12 @@ jobs:
         run: |
           python3 tools/synth_80211g.py --out "$RUNNER_TEMP/ofdm" --snr 12 --bursts 60 --seed 5
           node tests/wifiofdm_test.mjs "$RUNNER_TEMP/ofdm"
+      - name: Signal source formats, firmware side (C) against the committed vectors
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -I firmware/sigsrc/main firmware/sigsrc/test/host_test.c firmware/sigsrc/main/xw_proto.c -o "$RUNNER_TEMP/xw_host_test"
+          "$RUNNER_TEMP/xw_host_test"
+          "$RUNNER_TEMP/xw_host_test" --vectors | diff - fixtures/xwsrc_vectors.json
+      - name: Signal source packets, modulated and run through the real decoders
+        run: |
+          python3 tools/synth_xwsrc.py --out "$RUNNER_TEMP/xwsrc"
+          node tests/xwsource_air_test.mjs "$RUNNER_TEMP/xwsrc"

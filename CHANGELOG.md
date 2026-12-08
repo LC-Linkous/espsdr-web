@@ -2,6 +2,32 @@
 
 ## [Unreleased] — task-first layout
 
+### Signal source firmware (first version, not yet run on hardware)
+
+- **`firmware/sigsrc/`**: this project's own firmware (GPL-3.0-only, nothing
+  from ESP-SDR) for the ESP32-C3, C5 and S3. It transmits short test packets
+  on a schedule, each carrying a marker, source ID, sequence number, power and
+  channel: BLE advertisements on every chip, 802.15.4 frames on the C5, and
+  raw Wi-Fi frames (experimental, off by default; 1 / 6 / 24 / 54 Mbit/s).
+  Never on 5 GHz channels that need radar detection.
+- **Settings** live in their own flash partition. The Firmware page writes
+  them when flashing, from boxes on the card: transmit from power-up or wait
+  for `START`, which signal types, all at once or one at a time, ID, power,
+  Wi-Fi country. Serial commands change them live; `SAVE` keeps them.
+- **Signal source control** on the Firmware page: connect to a running source,
+  see what each radio has sent and failed, change it, save it.
+- **Build**: two new jobs in the firmware workflow, separate from the stock
+  image's, publishing release `firmware-sigsrc`.
+- **Receiver side**: the self-test's decoder check recognises the source's
+  packets and reports, per source, how many distinct ones it caught out of the
+  stretch of sequence numbers they span (report format 6). Connecting the tool
+  to a source board now says what it is instead of failing to sync.
+- **Formats are checked both ways**: the firmware's C code is compiled and
+  tested on a PC and writes `fixtures/xwsrc_vectors.json`; the page's
+  JavaScript must produce and parse the same bytes (`tests/xwsource_test.mjs`).
+- Untested until built and flashed: the firmware itself, all radios at once,
+  and raw Wi-Fi transmit.
+
 ### BLE and 802.15.4 on the ESP32-C5: wrong capture rate
 
 - The rate chooser picked 4 MS/s for BLE and 802.15.4 on the C5 (the lowest

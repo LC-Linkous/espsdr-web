@@ -1,0 +1,13 @@
+{
+  "about": "Written by firmware/sigsrc/test/host_test.c from the firmware's own xw_proto.c. tests/xwsource_test.mjs checks the page's implementation against these bytes. Regenerate with the command at the top of host_test.c; do not edit by hand.",
+  "record": { "kind": 1, "id": 4660, "seq": 2309737967, "power": -4, "channel": 37 },
+  "record_full": "585701013412efcdab89fc25",
+  "record_compact": "5834efcdfc25",
+  "ble_adv_data": "0201040fffffff585701013412efcdab89fc25",
+  "z154_tx_buffer": "0f0108ef5857ffff5834efcdfc0f",
+  "wifi_frame": "08000000ffffffffffff025857123401025857123401f0de585701033412efcdab89fc06",
+  "config_default": "5857433107000100640032003200001410c2210400000000303100000d610040",
+  "config_custom": "585743311af4efbefa0032003200ff1410c221042495000055530000fa962ed9",
+  "config_custom_fields": { "flags": 26, "power": -12, "id": 48879, "bleIntervalMs": 250, "wifiRate": 255, "wifi5": [36, 149, 0, 0], "country": "US" },
+  "crc32_of_123456789": "cbf43926"
+}

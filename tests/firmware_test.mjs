@@ -21,6 +21,19 @@ assert.equal(readFileSync(new URL('../web/flasher/vendor/esptool-js/VERSION', im
 assert.ok(readFileSync(new URL('../firmware/PROVENANCE.md', import.meta.url), 'utf8').includes(pin.commit));
 assert.ok(readFileSync(new URL('../.github/workflows/upstream-watch.yml', import.meta.url), 'utf8').includes("cron: '17 7 1 * *'"), 'the watch is monthly');
 
+// ---- the signal source image: the page writes settings where the firmware's partition table puts them ----
+{
+  const src = index.images.find(i => i.id === 'sigsrc');
+  assert.equal(src.licence, 'GPL-3.0-only'); assert.equal(src.source.path, 'firmware/sigsrc'); assert.ok(!src.source.commit, 'built from this repository, not from a pinned upstream commit');
+  const csv = readFileSync(new URL('../firmware/sigsrc/partitions.csv', import.meta.url), 'utf8');
+  const row = csv.split('\n').map(l => l.split(',').map(x => x.trim())).find(r => r[0] === src.settings.partition);
+  assert.ok(row, 'the settings partition exists'); assert.equal(Number(row[3]), src.settings.offset); assert.equal(Number(row[4]), src.settings.size);
+  const app = csv.split('\n').map(l => l.split(',').map(x => x.trim())).find(r => r[0] === 'factory');
+  assert.ok(src.settings.offset + src.settings.size <= Number(app[3]) && src.settings.offset >= 0x9000, 'settings sit between the partition table and the application');
+  assert.equal(sourceLinks(src, { built_by: 'LC-Linkous/espsdr-web@' + 'b'.repeat(40) })[0].href, 'https://github.com/LC-Linkous/espsdr-web/tree/' + 'b'.repeat(40) + '/firmware/sigsrc');
+  assert.ok(!index.planned.some(p => p.name === 'Signal source'));
+}
+
 // ---- a set shaped like the one upstream's tools write ----
 const sum = b => createHash('sha256').update(b).digest('hex');
 const dir = mkdtempSync(join(tmpdir(), 'fw-'));

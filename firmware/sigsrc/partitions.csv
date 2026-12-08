@@ -1,0 +1,8 @@
+# espsdr-web signal source. xwcfg holds the settings (firmware/sigsrc/main/xw_proto.h);
+# the Firmware page writes it when flashing and the SAVE command rewrites it.
+# Its offset is also in firmware/index.json: keep the two the same.
+# Name,   Type, SubType, Offset,   Size
+nvs,      data, nvs,     0x9000,   0x5000,
+xwcfg,    0x40, 0x00,    0xe000,   0x1000,
+phy_init, data, phy,     0xf000,   0x1000,
+factory,  app,  factory, 0x10000,  0x1E0000,

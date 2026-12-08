@@ -7,6 +7,10 @@ name: Build firmware
 # upstream's own tools/build_firmware.py and the ESP-IDF commit upstream pins
 # for each target. Nothing from upstream is stored in this repository.
 #
+# sigsrc: this project's own signal source (firmware/sigsrc/), built with the
+# same ESP-IDF commits. Its jobs are separate: if it fails to build, the stock
+# image is still published.
+#
 # Runs by hand (Actions tab -> Build firmware -> Run workflow) and when the
 # index or this file changes. Three builds, about 10 to 15 minutes each on a
 # cold cache.
@@ -17,6 +21,7 @@ on:
     branches: [main]
     paths:
       - firmware/index.json
+      - firmware/sigsrc/**
       - .github/workflows/firmware.yml
 
 permissions:
@@ -178,3 +183,125 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  # ---- sigsrc: this project's own signal source ----
+  sigsrc:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the packet and settings formats on this machine
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -I firmware/sigsrc/main firmware/sigsrc/test/host_test.c firmware/sigsrc/main/xw_proto.c -o /tmp/xw_host_test
+          /tmp/xw_host_test
+          /tmp/xw_host_test --vectors | diff - fixtures/xwsrc_vectors.json
+      - name: Check out upstream (for its export tool only)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ needs.plan.outputs.repo }}
+          ref: ${{ needs.plan.outputs.commit }}
+          path: upstream
+      - name: Check out the pinned ESP-IDF commit for this target
+        uses: actions/checkout@v4
+        with:
+          repository: espressif/esp-idf
+          ref: ${{ matrix.idf_ref }}
+          path: esp-idf
+          submodules: recursive
+      - name: Cache SDK tools
+        uses: actions/cache@v4
+        with:
+          path: ~/.espressif
+          key: idf-${{ runner.os }}-${{ runner.arch }}-${{ matrix.idf_ref }}-${{ matrix.target }}
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git wget flex bison gperf cmake ninja-build ccache libffi-dev libssl-dev python3-venv libusb-1.0-0
+      - name: Install SDK tools
+        env:
+          IDF_TARGET_NAME: ${{ matrix.target }}
+        run: esp-idf/install.sh "$IDF_TARGET_NAME"
+      - name: Build and export
+        shell: bash
+        env:
+          PROFILE: ${{ matrix.id }}
+          TARGET: ${{ matrix.target }}
+          XW_BUILD_REV: ${{ github.sha }}
+        run: |
+          source esp-idf/export.sh
+          cd firmware/sigsrc
+          idf.py -B "build-$PROFILE" -DIDF_TARGET="$TARGET" -DSDKCONFIG="build-$PROFILE/sdkconfig" build
+          python "$GITHUB_WORKSPACE/upstream/tools/export_web_firmware.py" --build-dir "build-$PROFILE" --output "$GITHUB_WORKSPACE/artifacts/$PROFILE" \
+            --board "$PROFILE" --label "Signal source ($TARGET)" --version "$XW_BUILD_REV" --allow-larger-flash
+      - name: Upload the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: sigsrc-${{ matrix.id }}
+          path: artifacts/${{ matrix.id }}/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sigsrc-diagnostics-${{ matrix.id }}
+          path: |
+            firmware/sigsrc/build-${{ matrix.id }}/log/
+            firmware/sigsrc/build-${{ matrix.id }}/sdkconfig
+          retention-days: 7
+
+  publish-sigsrc:
+    needs: [plan, sigsrc]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check out upstream (for its collect tool)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ needs.plan.outputs.repo }}
+          ref: ${{ needs.plan.outputs.commit }}
+          path: upstream
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sigsrc-*
+          path: downloaded
+          merge-multiple: false
+      - name: Collect, check, describe
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+        run: |
+          rm -rf downloaded/sigsrc-diagnostics-*
+          python3 upstream/tools/collect_firmware.py --input downloaded --output out/sigsrc
+          idf=$(echo "$MATRIX" | jq -r '.include[] | "--idf \(.id)=\(.idf_ref)"' | tr '\n' ' ')
+          node tools/firmware_check.mjs --image sigsrc --dir out/sigsrc --run-url "$RUN_URL" $idf
+          tar -czf firmware-sigsrc.tar.gz -C out sigsrc
+          sha256sum firmware-sigsrc.tar.gz | tee firmware-sigsrc.tar.gz.sha256
+          cat out/sigsrc/build.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: firmware-sigsrc
+        run: |
+          notes="espsdr-web signal source, built from firmware/sigsrc at $GITHUB_SHA for ESP32-C3, ESP32-C5 and ESP32-S3. Licence: GPL-3.0-only. It transmits: read the Firmware page before flashing. build.json inside the archive names the ESP-IDF commit of each build. This release is replaced by each new build."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" firmware-sigsrc.tar.gz firmware-sigsrc.tar.gz.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" firmware-sigsrc.tar.gz firmware-sigsrc.tar.gz.sha256 --title "Firmware: signal source" --notes "$notes" --latest=false --repo "$GITHUB_REPOSITORY"
+          fi
+      - name: Deploy the site so the page serves this build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+

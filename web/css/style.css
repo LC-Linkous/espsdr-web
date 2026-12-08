@@ -668,3 +668,12 @@ button.linklike:hover { text-decoration: underline; }
 .fwlog { margin-top: 8px; }
 .fwlog pre { max-height: 220px; overflow: auto; margin: 6px 0 0; padding: 8px 10px; font: 12px/1.45 var(--mono); background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; white-space: pre-wrap; }
 .fwdone { font-size: 14px; }
+
+/* signal source: settings on its card, and the control panel */
+.fwsettings { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 4px; margin: 10px 0; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+.fwsettings legend { padding: 0 6px; font-size: 13px; color: var(--muted); }
+.fwsettings input[type="number"] { width: 6em; padding: 2px 6px; font-family: var(--mono); font-size: 13px; }
+.fwsettings input[type="text"] { padding: 2px 6px; font-family: var(--mono); font-size: 13px; text-transform: uppercase; }
+.fwsettings .hint { flex-basis: 100%; margin: 2px 0 6px; font-size: 13px; }
+#srcButtons { flex-wrap: wrap; gap: 6px; }
+#srcCmd { flex: 1 1 320px; padding: 6px 10px; font-family: var(--mono); font-size: 13px; }

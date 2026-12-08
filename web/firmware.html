@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Firmware · espsdr-web</title>
 <meta name="description" content="Put firmware on an ESP32 board from the browser: the images espsdr-web builds, what each is and where it comes from.">
-<link rel="stylesheet" href="css/style.css?v=1.14.0">
+<link rel="stylesheet" href="css/style.css?v=1.15.0">
 </head>
 <body>
 <header>
@@ -30,6 +30,35 @@
     <p id="fwStatus" class="hint" role="status">Loading the list of images…</p>
   </section>
   <div id="fwCards" class="fwcards"></div>
+  <section class="panel" id="source">
+    <h2>Signal source control</h2>
+    <p>For a board running the <em>Signal source</em> image: see what it is sending and change it. Changes take effect at once and are lost at the next
+      power cycle unless you press <em>Save</em>. The counters show what each radio accepted: if "failed" climbs with everything on at once, try <em>One at a time</em>.</p>
+    <div class="logrow">
+      <button id="srcConnect" class="small primary">Connect to a source…</button>
+      <button id="srcDisconnect" class="small" hidden>Disconnect</button>
+      <span id="srcState" class="recstatus" role="status">Not connected.</span>
+    </div>
+    <ul id="srcStatus" class="stsummary"></ul>
+    <div class="logrow" id="srcButtons">
+      <button class="small" data-cmd="START" title="Begin transmitting">Start</button>
+      <button class="small" data-cmd="STOP" title="Stop transmitting; the radios stay ready">Stop</button>
+      <button class="small" data-cmd="CYCLE ON" title="Each enabled signal type takes a turn">One at a time</button>
+      <button class="small" data-cmd="CYCLE OFF" title="All enabled signal types run together">All at once</button>
+      <button class="small" data-cmd="BLE ON">BLE on</button><button class="small" data-cmd="BLE OFF">BLE off</button>
+      <button class="small" data-cmd="Z154 ON">802.15.4 on</button><button class="small" data-cmd="Z154 OFF">802.15.4 off</button>
+      <button class="small" data-cmd="WIFI ON" title="Experimental">Wi‑Fi on</button><button class="small" data-cmd="WIFI OFF">Wi‑Fi off</button>
+      <button class="small" data-cmd="SAVE" title="Keep the current settings across power cycles">Save</button>
+    </div>
+    <div class="logrow">
+      <input type="text" id="srcCmd" placeholder="A command, e.g. POWER -8, Z154CH 15,20, WIFIRATE 24, STATUS?" aria-label="Command for the signal source" size="60">
+      <button id="srcSend" class="small">Send</button>
+    </div>
+    <details class="fwlog" open><summary>Source log</summary><pre id="srcLog"></pre></details>
+    <p class="hint">Commands: <code>START</code>, <code>STOP</code>, <code>BLE|Z154|WIFI ON|OFF [interval ms]</code>, <code>Z154CH 15,20</code>, <code>WIFICH 1,6,11</code>,
+      <code>WIFI5CH 36,149</code>, <code>WIFIRATE 1|6|24|54|CYCLE</code>, <code>POWER dBm</code>, <code>ID n</code>, <code>CYCLE ON|OFF [tenths of a second]</code>,
+      <code>AUTOSTART ON|OFF</code>, <code>COUNTRY US</code>, <code>SAVE</code>, <code>DEFAULTS</code>, <code>RESET</code>, <code>STATUS?</code>.</p>
+  </section>
   <section class="panel">
     <h2>If a board does not answer</h2>
     <ol class="setupsteps">
@@ -44,6 +73,6 @@
 <footer>
   <p>espsdr-web · <a href="./">the tool</a> · <a href="about.html">about</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/firmware/PROVENANCE.md">firmware provenance</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/LICENSES.md">licences</a></p>
 </footer>
-<script type="module" src="js/firmware-page.js?v=1.14.0"></script>
+<script type="module" src="js/firmware-page.js?v=1.15.0"></script>
 </body>
 </html>

@@ -19,8 +19,9 @@ import { WIFI5_CHANNELS } from '../decode/ieee80211g.js';
 import { SigmfRecorder, tar } from '../record/sigmf.js';
 import { receives, supports5GHz, rangeText } from '../device/ranges.js';
 import { preferredRate, hopPlan, hopOffset } from './packets.js';
+import { sourceOf, sequenceStats } from '../decode/xwsource.js';
 
-export const SELFTEST_FORMAT = 5;      // 5: decoder check separates packets cut off by the capture from checksum failures      // 4: decoder check (BLE, 802.11b, 802.15.4); recordings come as one bundle      // 2: the sweep decodes as it goes and ranks channels by activity, not by peak. 3: decodable sweep rate on every chip; fixed OFDM decoder
+export const SELFTEST_FORMAT = 6;      // 6: packets from an espsdr-web signal source are counted by sequence number      // 5: decoder check separates packets cut off by the capture from checksum failures      // 4: decoder check (BLE, 802.11b, 802.15.4); recordings come as one bundle      // 2: the sweep decodes as it goes and ranks channels by activity, not by peak. 3: decodable sweep rate on every chip; fixed OFDM decoder
 const IDENTITY_COMMANDS = ['INFO', 'CAPS', 'VERSION?', 'LIMITS?', 'GAIN?'];
 const REFERENCE_24 = [{ ch: 1, mhz: 2412 }, { ch: 6, mhz: 2437 }, { ch: 11, mhz: 2462 }];
 // The decoder check: how long each checksum-protected decoder listens per channel. The channels and the
@@ -227,7 +228,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
       const d = { name: plan.name, rate, seconds: 0, captures: 0, errors: 0, found: 0, good: 0, bad: 0, cutOff: 0, devices: 0, types: {}, channels: [] };
       steps.decoders[plan.id] = d;
       if (!rate) { d.skipped = 'no capture rate this decoder can use'; say(`${plan.name}: skipped, this board has no capture rate the decoder can use.`); continue; }
-      const seen = new Set(), keptHit = [], keptPlain = [], t0 = now();
+      const seen = new Set(), keptHit = [], keptPlain = [], t0 = now(), fromSource = new Map();   // source ID -> { seqs, bits, power, channels }
       const off = hopOffset(plan.id);
       d.tunedOffsetMHz = off;
       for (const c of hopPlan(plan.id, 2440)) {
@@ -243,7 +244,11 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
             const good = r.packets.filter(p => p.crcOk && !p.truncated), cut = r.packets.filter(p => p.truncated).length;
             const bad = r.packets.length - good.length - cut + (r.crcFails || 0);
             row.found += Math.max(r.detections || 0, r.packets.length); row.good += good.length; row.bad += bad; row.cutOff += cut;
-            for (const p of good) { if (p.addr && p.addr !== '—') seen.add(p.addr); d.types[p.type] = (d.types[p.type] || 0) + 1; }
+            for (const p of good) {
+              if (p.addr && p.addr !== '—') seen.add(p.addr); d.types[p.type] = (d.types[p.type] || 0) + 1;
+              const src = sourceOf({ ...p, decoder: plan.id });       // one of our own test packets?
+              if (src) { const e = fromSource.get(src.id) || { seqs: [], bits: src.seqBits || 32, power: src.powerDbm, channels: {}, levels: [] }; e.seqs.push(src.seq); e.channels[c.ch] = (e.channels[c.ch] || 0) + 1; if (p.rssiDbfs != null) e.levels.push(p.rssiDbfs); fromSource.set(src.id, e); row.fromSource = (row.fromSource || 0) + 1; }
+            }
             // keep what held something first; a few plain captures show the noise the decoder was working in
             const keep = { ...cap, t: Date.now() / 1000 };
             if (r.packets.length || r.detections) { if (keptHit.length < opt.keepCaptures) keptHit.push(keep); }
@@ -256,6 +261,11 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
       d.captureMs = round(16380 / rate * 1000, 2);           // how long one capture listens: a packet longer than this can never fit
       for (const k of ['captures', 'found', 'good', 'bad', 'cutOff']) d[k] = d.channels.reduce((n, r) => n + r[k], 0);
       d.devices = seen.size;                                  // a count only: addresses stay out of the report
+      // Our own signal source, if one is on the air: how many distinct packets were caught out of the stretch
+      // of sequence numbers they span. The share is mostly how little of the time a burst receiver listens.
+      d.sources = [...fromSource].map(([id, e]) => ({ id, packets: e.seqs.length, ...sequenceStats(e.seqs, e.bits), sentPowerDbm: e.power, byChannel: e.channels,
+        medianLevelDbfs: e.levels.length ? round([...e.levels].sort((a, b) => a - b)[e.levels.length >> 1]) : null }));
+      for (const s of d.sources) say(`${plan.name}: signal source ${s.id} heard, ${s.seen} distinct test packets out of ${s.span} it sent meanwhile (${round(100 * s.share, 1)} %)` + (s.sentPowerDbm != null ? `, sent at ${s.sentPowerDbm} dBm` : '') + '.');
       const where = d.channels.filter(r => r.good).map(r => `${r.ch}: ${r.good}`).join(', ');
       say(`${plan.name}: ${d.good} packet${d.good === 1 ? '' : 's'} with a good checksum` + (d.devices ? ` from ${d.devices} address${d.devices === 1 ? '' : 'es'}` : '')
         + `, ${d.bad} failed it, ${d.cutOff} ran past the end of the ${d.captureMs} ms capture, in ${d.captures} captures` + (where ? ` (channel ${where}).` : '.') + (d.good ? '' : ` ${plan.hint}`));

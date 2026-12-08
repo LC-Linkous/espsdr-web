@@ -1,7 +1,7 @@
 # firmware/
 
-The firmware side of espsdr-web. For now it holds no source: it describes
-the images the project builds and where they come from.
+The firmware side of espsdr-web: the images the project builds, where they
+come from, and the source of the ones written here.
 
 | File | What |
 |---|---|
@@ -18,8 +18,12 @@ the images the project builds and where they come from.
 
 Binaries are never committed.
 
+## Source in this directory
+
+`sigsrc/`: the signal source, this project's own firmware (GPL-3.0-only). See
+`sigsrc/README.md`.
+
 ## Planned
 
-`sdr` (derived from ESP-SDR, with gain and timestamp in the capture header),
-`source` (signal source) and `sniffer` (native radios), each as its own
-image with its own card. See `PROVENANCE.md` and the changelog.
+`sdr` (derived from ESP-SDR, with gain and timestamp in the capture header)
+and `sniffer` (native radios), each as its own image with its own card. See `PROVENANCE.md` and the changelog.

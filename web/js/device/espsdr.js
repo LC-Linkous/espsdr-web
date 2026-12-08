@@ -362,6 +362,7 @@ export class EspSdr {
     await this._cmd('INFO');
     const info = await this._line();
     const m = /^(ESP32|C2|C3|C5|C6|C61|H2|S2|S3|S31)SDR (\d+) burst (\d+)$/.exec(info);
+    if (/^XWSRC\b/.test(info)) throw new Error('This board is running the signal source firmware: it transmits test packets and cannot receive. Control it, or put the receiver firmware back, from the Firmware page (link at the top).');
     if (!m) throw new Error('This board is not running ESP-SDR burst firmware (got: "' + info + '"). The About page (link at the top) has the setup steps.');
     this.family = m[1];
     this.protocol = Number(m[2]);

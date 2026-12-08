@@ -74,6 +74,10 @@ export async function loadParts(variant, get) {
 export function sourceLinks(image, build) {
   const links = [];
   if (image.source?.repo && image.source.commit) links.push({ text: `${image.source.repo} at ${image.source.commit.slice(0, 7)}`, href: `https://github.com/${image.source.repo}/tree/${image.source.commit}` });
+  else if (image.source?.repo && image.source.path) {
+    const at = /@([0-9a-f]{40})$/.exec(build?.built_by || '')?.[1];                 // the commit that built it, when known
+    links.push({ text: `${image.source.repo}/${image.source.path}` + (at ? ` at ${at.slice(0, 7)}` : ''), href: `https://github.com/${image.source.repo}/tree/${at || 'main'}/${image.source.path}` });
+  }
   for (const ref of new Set(Object.values(build?.idf || {}))) links.push({ text: `ESP-IDF at ${String(ref).slice(0, 7)}`, href: `https://github.com/espressif/esp-idf/tree/${ref}` });
   if (build?.run_url) links.push({ text: 'the build that made it', href: build.run_url });
   return links;
