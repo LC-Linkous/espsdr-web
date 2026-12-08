@@ -32,3 +32,5 @@ build whose stamped revision is not the pinned commit or is marked dirty.
 | Date | Image | What |
 |---|---|---|
 | 2026-12-07 | sdr-stock | Directory, build workflow and Firmware page added. Pinned to `3ab3b65`, built unmodified. |
+| 2026-12-08 | sdr-stock | First build by the workflow (04:20 UTC), published as release `firmware-sdr-stock-3ab3b65`. Flashed to an ESP32-C5 from the Firmware page; the board reports the pinned revision with the new build timestamp and behaves as ESPARGOS's build did (`hardware-log/xiao-esp32-c5-selftest-20261208-043008.json`). |
+| 2026-12-08 | sdr-stock | Flashed to the ESP32-C3 and ESP32-S3 from the Firmware page with the same result (`hardware-log/esp32-c3-selftest-20261208-044700.json`, `hardware-log/xiao-esp32-s3-selftest-20261208-045115.json`). The build and flash pipeline is proven on all three chips. |

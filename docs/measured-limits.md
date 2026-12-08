@@ -44,7 +44,7 @@ Last updated 7 December 2026, from the self-test runs of 6 and 7 December
 | Decoder | Confirmed on | Result |
 |---|---|---|
 | Wi-Fi OFDM headers | ESP32-C5, 5 GHz | 416 frame headers in 20 s on channel 44, each matching its measured airtime |
-| BLE advertising | ESP32-C3, ESP32-S3 | 38 and 54 packets with a good CRC-24 in 10 s, from 31 and 33 addresses. About half of what is found passes; a fifth to a quarter runs past the 1.02 ms capture |
+| BLE advertising | ESP32-C3, ESP32-S3, ESP32-C5 | 38, 54 and 58 packets with a good CRC-24 in 10 s, from 31, 33 and 39 addresses (the C5 at 8 MS/s, a 2.05 ms capture). About half of what is found passes; a fifth to a quarter runs past the 1.02 ms capture |
 | Wi-Fi 802.11b | ESP32-S3 | ACK, RTS and CTS frames with a good FCS. Beacons are found but never fit in one capture |
 | 802.15.4 | none yet | Nothing was on the air in any run |
 
