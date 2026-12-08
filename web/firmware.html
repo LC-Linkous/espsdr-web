@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Firmware · espsdr-web</title>
 <meta name="description" content="Put firmware on an ESP32 board from the browser: the images espsdr-web builds, what each is and where it comes from.">
-<link rel="stylesheet" href="css/style.css?v=1.15.0">
+<link rel="stylesheet" href="css/style.css?v=1.16.0">
 </head>
 <body>
 <header>
@@ -59,6 +59,37 @@
       <code>WIFI5CH 36,149</code>, <code>WIFIRATE 1|6|24|54|CYCLE</code>, <code>POWER dBm</code>, <code>ID n</code>, <code>CYCLE ON|OFF [tenths of a second]</code>,
       <code>AUTOSTART ON|OFF</code>, <code>COUNTRY US</code>, <code>SAVE</code>, <code>DEFAULTS</code>, <code>RESET</code>, <code>STATUS?</code>.</p>
   </section>
+  <section class="panel" id="sniffer">
+    <h2>Sniffer</h2>
+    <p>For a board running the <em>Sniffer</em> image: the chip's own radio reports every frame it receives with a good checksum, so you can see what is really
+      on the air and compare it with what the SDR receiver decodes. One radio listens at a time, on one channel. It never transmits.
+      With a <em>Signal source</em> board running, this shows how many of its numbered packets arrive and how strong they are.</p>
+    <div class="logrow">
+      <button id="snfConnect" class="small primary">Connect to a sniffer…</button>
+      <button id="snfDisconnect" class="small" hidden>Disconnect</button>
+      <span id="snfState" class="recstatus" role="status">Not connected.</span>
+    </div>
+    <div class="logrow" id="snfButtons">
+      <button class="small" id="snfBle">Listen: BLE</button>
+      <span class="inline"><button class="small" id="snfZ154">Listen: 802.15.4</button> <label>channel <select id="snfZCh"><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15" selected>15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option></select></label></span>
+      <span class="inline"><button class="small" id="snfWifi">Listen: Wi‑Fi</button> <label>channel <select id="snfWifiCh"><optgroup label="2.4 GHz"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6" selected>6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option></optgroup><optgroup label="5 GHz (ESP32-C5)"><option value="36" data-band="5">36</option><option value="40" data-band="5">40</option><option value="44" data-band="5">44</option><option value="48" data-band="5">48</option><option value="52" data-band="5">52</option><option value="56" data-band="5">56</option><option value="60" data-band="5">60</option><option value="64" data-band="5">64</option><option value="100" data-band="5">100</option><option value="104" data-band="5">104</option><option value="108" data-band="5">108</option><option value="112" data-band="5">112</option><option value="116" data-band="5">116</option><option value="120" data-band="5">120</option><option value="124" data-band="5">124</option><option value="128" data-band="5">128</option><option value="132" data-band="5">132</option><option value="136" data-band="5">136</option><option value="140" data-band="5">140</option><option value="144" data-band="5">144</option><option value="149" data-band="5">149</option><option value="153" data-band="5">153</option><option value="157" data-band="5">157</option><option value="161" data-band="5">161</option><option value="165" data-band="5">165</option></optgroup></select></label></span>
+      <button class="small" id="snfOff">Stop listening</button>
+      <label class="inline check" title="Report only packets from an espsdr-web signal source. Use on a busy channel, where the USB link cannot carry every frame."><input type="checkbox" id="snfFilter"> signal source only</label>
+      <label class="inline" title="How many bytes of each frame the board sends. Shorter keeps up with a busier channel.">frame start <select id="snfSnap"><option value="32">32 bytes</option><option value="64" selected>64 bytes</option><option value="128">128 bytes</option><option value="256">256 bytes</option></select></label>
+    </div>
+    <p id="snfStatus" class="recstatus" role="status"></p>
+    <ul id="snfSources" class="stsummary"></ul>
+    <div class="logrow">
+      <button id="snfSummary" class="small" disabled title="Counts only: frames by type, and for each signal source how many packets arrived and how strong. Safe to share.">Download summary (JSON)</button>
+      <button id="snfLog" class="small" disabled title="Every frame line received, up to 50000. Holds the addresses of nearby devices: keep it out of public places.">Download frame log</button>
+      <button id="snfClear" class="small">Clear</button>
+    </div>
+    <div class="snfwrap" id="snfWrap" hidden>
+      <table class="snftable"><thead><tr><th>board time, s</th><th>radio</th><th>channel</th><th>dBm</th><th>bytes</th><th>frame</th><th>from</th></tr></thead><tbody id="snfBody"></tbody></table>
+    </div>
+    <p class="hint">The frame log and the table hold the addresses of other people's devices: fine to look at, not to publish. The summary holds counts only.
+      Received strength is the radio's own figure in dBm, which the SDR receiver cannot give.</p>
+  </section>
   <section class="panel">
     <h2>If a board does not answer</h2>
     <ol class="setupsteps">
@@ -73,6 +104,6 @@
 <footer>
   <p>espsdr-web · <a href="./">the tool</a> · <a href="about.html">about</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/firmware/PROVENANCE.md">firmware provenance</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/LICENSES.md">licences</a></p>
 </footer>
-<script type="module" src="js/firmware-page.js?v=1.15.0"></script>
+<script type="module" src="js/firmware-page.js?v=1.16.0"></script>
 </body>
 </html>

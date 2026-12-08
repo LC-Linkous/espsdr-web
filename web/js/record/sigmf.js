@@ -117,6 +117,8 @@ export class SigmfRecorder {
     };
     if (cap.gain?.index != null) entry['espsdr:gain_index'] = cap.gain.index;
     if (cap.bandwidth != null) entry['espsdr:filter_mhz'] = cap.bandwidth;
+    if (cap.gainUsed) entry['espsdr:gain_used'] = cap.gainUsed;              // measured by the board: { first, min, max, changes }
+    if (cap.boardUs != null) entry['espsdr:board_time_us'] = cap.boardUs;      // the board's clock when the capture finished
     return { arr, entry, n };
   }
 
@@ -205,6 +207,7 @@ export function parseRecording(files) {
       iq, rate, centerHz: c['core:frequency'],
       datetime: c['core:datetime'] || null,
       gainMode: c['espsdr:gain_mode'] || null,
+      gainUsed: c['espsdr:gain_used'] || null, boardUs: c['espsdr:board_time_us'] ?? null,
       captureUs: c['espsdr:capture_us'] ?? Math.round((s1 - s0) / rate * 1e6),
     };
   }).filter(b => b.iq.length > 0);

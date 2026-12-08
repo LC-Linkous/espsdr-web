@@ -25,6 +25,9 @@ export function chipNames(ids) {
  * Problems with a manifest, as text; empty when it is usable. Checked before
  * the page offers to flash from it.
  */
+/** The revision upstream's build stamps into an image: the pinned commit, marked "-dirty" when this project's patches are applied on top. */
+export const stampFor = image => image?.source?.commit ? image.source.commit + (image.source.modified ? '-dirty' : '') : null;
+
 export function manifestProblems(manifest, image) {
   const out = [];
   if (!manifest || manifest.schema_version !== 1 || !manifest.variants) return ['not a schema-1 firmware manifest'];
@@ -42,7 +45,7 @@ export function manifestProblems(manifest, image) {
       end = part.offset + part.size;
     }
     if (!(v.parts || []).length) out.push(`${id}: no parts`);
-    const want = image?.source?.commit;
+    const want = stampFor(image);
     if (want && v.git_revision && v.git_revision !== want) out.push(`${id}: built from ${String(v.git_revision).slice(0, 12)}, not the pinned ${want.slice(0, 7)}`);
   }
   return out;
@@ -78,6 +81,7 @@ export function sourceLinks(image, build) {
     const at = /@([0-9a-f]{40})$/.exec(build?.built_by || '')?.[1];                 // the commit that built it, when known
     links.push({ text: `${image.source.repo}/${image.source.path}` + (at ? ` at ${at.slice(0, 7)}` : ''), href: `https://github.com/${image.source.repo}/tree/${at || 'main'}/${image.source.path}` });
   }
+  if (image.source?.patches) links.push({ text: 'with the patches in ' + image.source.patches, href: `https://github.com/LC-Linkous/espsdr-web/tree/${/@([0-9a-f]{40})$/.exec(build?.built_by || '')?.[1] || 'main'}/${image.source.patches}` });
   for (const ref of new Set(Object.values(build?.idf || {}))) links.push({ text: `ESP-IDF at ${String(ref).slice(0, 7)}`, href: `https://github.com/espressif/esp-idf/tree/${ref}` });
   if (build?.run_url) links.push({ text: 'the build that made it', href: build.run_url });
   return links;

@@ -7,13 +7,14 @@
 // Refuses (exit 1) unless: the manifest passes the same checks the Firmware
 // page applies, there is a build for exactly the profiles firmware/index.json
 // lists, every part file is present with the size and SHA-256 the manifest
-// gives, and the revision stamped into each build is the pinned commit and not
-// marked dirty.
+// gives, and the revision stamped into each build is the pinned commit: clean
+// for an unchanged image, marked "-dirty" for one built with this repository's
+// patches on top (upstream's own version stamp says so).
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { manifestProblems } from '../web/js/ui/firmware.js';
+import { manifestProblems, stampFor } from '../web/js/ui/firmware.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, all = false) => { const out = []; process.argv.forEach((a, i) => { if (a === '--' + name) out.push(process.argv[i + 1]); }); return all ? out : out[0]; };
@@ -29,7 +30,7 @@ export function checkSet(image, dir) {
   for (const [id, v] of Object.entries(manifest.variants || {})) {
     if (image.source?.commit) {
       if (!v.git_revision) problems.push(`${id}: no revision stamped into the build`);
-      else if (v.git_revision !== image.source.commit) problems.push(`${id}: stamped revision ${v.git_revision} is not the pinned ${image.source.commit}`);
+      else if (v.git_revision !== stampFor(image)) problems.push(`${id}: stamped revision ${v.git_revision} is not the expected ${stampFor(image)}`);
     }
     for (const part of v.parts || []) {
       const f = join(dir, id, part.name);

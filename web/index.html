@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.15.0">
+<link rel="stylesheet" href="css/style.css?v=1.16.0">
 </head>
 <body>
 <div class="wrap">
@@ -194,13 +194,14 @@
   <div><div class="n" id="rbw">—</div><div class="k">kHz / bin</div></div>
   <div><div class="n" id="peak">—</div><div class="k">peak MHz</div></div>
   <div><div class="n" id="peakdb">—</div><div class="k" id="peakUnit">peak dBFS</div></div>
+  <div title="The receiver gain index the last capture was actually taken at, reported by the board (a range when automatic gain moved during the capture). Needs the espsdr-web build of the receiver firmware; the stock build does not report it."><div class="n" id="gainUsed">—</div><div class="k">gain used</div></div>
   <div><div class="n" id="retries">—</div><div class="k">retries</div></div>
 </div>
     <details class="help">
       <summary>What do these numbers mean?</summary>
       <p><strong>Bursts / s</strong> is how many captures arrive each second; the serial link sets it (15 to 19 measured on an ESP32-C5 at 8-bit, a few less at 10-bit).</p>
       <p><strong>% duty</strong> is the share of time the radio is actually listening. One burst is a short window and the link spends the rest shipping it, so a lower sample rate means a longer window and a higher duty.</p>
-      <p><strong>kHz / bin</strong> is the width of one FFT bin. <strong>Peak</strong> is the strongest bin in the last burst. <strong>Retries</strong> counts captures the page had to ask for again.</p>
+      <p><strong>kHz / bin</strong> is the width of one FFT bin. <strong>Peak</strong> is the strongest bin in the last burst. <strong>Gain used</strong> is the gain index the board says the last capture was taken at, which is what automatic gain chose when gain is on Auto; it shows only with this project's own build of the receiver firmware (Firmware page). <strong>Retries</strong> counts captures the page had to ask for again.</p>
     </details>
 </div>
 
@@ -454,6 +455,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.15.0"></script>
+<script type="module" src="js/app.js?v=1.16.0"></script>
 </body>
 </html>

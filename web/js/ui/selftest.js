@@ -21,7 +21,7 @@ import { receives, supports5GHz, rangeText } from '../device/ranges.js';
 import { preferredRate, hopPlan, hopOffset } from './packets.js';
 import { sourceOf, sequenceStats } from '../decode/xwsource.js';
 
-export const SELFTEST_FORMAT = 6;      // 6: packets from an espsdr-web signal source are counted by sequence number      // 5: decoder check separates packets cut off by the capture from checksum failures      // 4: decoder check (BLE, 802.11b, 802.15.4); recordings come as one bundle      // 2: the sweep decodes as it goes and ranks channels by activity, not by peak. 3: decodable sweep rate on every chip; fixed OFDM decoder
+export const SELFTEST_FORMAT = 7;      // 6: signal source packets counted by sequence number. 7: gain used per step, on the espsdr-web receiver build      // 5: decoder check separates packets cut off by the capture from checksum failures      // 4: decoder check (BLE, 802.11b, 802.15.4); recordings come as one bundle      // 2: the sweep decodes as it goes and ranks channels by activity, not by peak. 3: decodable sweep rate on every chip; fixed OFDM decoder
 const IDENTITY_COMMANDS = ['INFO', 'CAPS', 'VERSION?', 'LIMITS?', 'GAIN?'];
 const REFERENCE_24 = [{ ch: 1, mhz: 2412 }, { ch: 6, mhz: 2437 }, { ch: 11, mhz: 2462 }];
 // The decoder check: how long each checksum-protected decoder listens per channel. The channels and the
@@ -72,7 +72,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
     generated: new Date().toISOString(), label: opt.label || null, scope: opt.only === 'decoders' ? 'decoder check only' : 'full',
     page: typeof location !== 'undefined' ? location.href : null,
     browser: typeof navigator !== 'undefined' ? { userAgent: navigator.userAgent, hardwareConcurrency: navigator.hardwareConcurrency ?? null } : null,
-    board: { device: radio.deviceName ?? null, family, protocol: radio.protocol ?? null, build: radio.build ?? null, caps: radio.caps ? [...radio.caps] : null,
+    board: { device: radio.deviceName ?? null, family, protocol: radio.protocol ?? null, build: radio.build ?? null, captureDetails: !!radio.xwMeta, clock: radio.clock ?? null, caps: radio.caps ? [...radio.caps] : null,
       rates: radio.rxRates ?? null, simulated: !!session.simulated, supports5GHz: has5, measuredRange: rangeText(family) || null },
     expected: { apChannel: opt.apChannel, apWidthMHz: opt.apWidth },
     settings: base,
@@ -80,7 +80,15 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
   };
   const steps = report.steps, say = s => { report.summary.push(s); progress(s); };
   const stop = () => { if (cancelled()) { report.cancelled = true; return true; } return false; };
-  const capture = over => radio.capture({ ...base, ...over });
+  // On the espsdr-web receiver build every capture says which gain indices it was taken at; each step that
+  // sets gainLog to a list gets them summarised beside its levels, so level and gain are logged together.
+  let gainLog = null;
+  const capture = async over => { const cap = await radio.capture({ ...base, ...over }); if (cap.gainUsed && gainLog) gainLog.push(cap.gainUsed); return cap; };
+  const gainSummary = () => {
+    const g = gainLog; gainLog = null;
+    if (!g || !g.length) return undefined;
+    return { captures: g.length, min: Math.min(...g.map(x => x.min)), max: Math.max(...g.map(x => x.max)), medianFirst: median(g.map(x => x.first)), changedWithin: g.filter(x => x.changes > 0).length };
+  };
 
   // ---- 1. who is answering ----
   progress('Asking the board who it is…');
@@ -99,7 +107,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
     if (stop()) break;
     progress(`Capture rate: ${rate / 1e6} MS/s, ${bits}-bit…`);
     const row = { rate, bits, captures: 0, errors: 0, retries: 0 }, t = { setupMs: [], waitMs: [], readMs: [], dspMs: [], totalMs: [], captureUs: [] };
-    const t0 = now();
+    const t0 = now(); gainLog = [];
     while (now() - t0 < opt.secondsPerRate * 1000 && row.errors < 3) {
       const c0 = now();
       try {
@@ -109,6 +117,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
         for (const k of ['setupMs', 'waitMs', 'readMs', 'dspMs']) if (cap.timing?.[k] != null) t[k].push(cap.timing[k]);
       } catch (e) { row.errors++; row.lastError = message(e); if (radio.failed) break; }
     }
+    row.gainUsed = gainSummary();
     row.seconds = round((now() - t0) / 1000, 2); row.perSecond = round(row.captures / ((now() - t0) / 1000));
     row.medianMs = Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'captureUs').map(([k, v]) => [k.replace('Ms', ''), round(median(v), 2)]));
     row.medianCaptureUs = median(t.captureUs);
@@ -147,6 +156,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
     if (stop() || radio.failed) break;
     progress(`Sweep: ${c.band} GHz channel ${c.ch} (${c.mhz} MHz)…`);
     const row = { band: c.band, ch: c.ch, mhz: c.mhz, inMeasuredRange: receives(family, c.mhz), ok: 0, errors: 0, frames: 0 }, stats = [], ms = [];
+    gainLog = [];
     for (let k = 0; k < opt.sweepCaptures; k++) {
       const c0 = now();
       try {
@@ -156,6 +166,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
       }
       catch (e) { row.errors++; row.lastError = message(e); if (radio.failed) break; }
     }
+    row.gainUsed = gainSummary();
     if (stats.length) Object.assign(row, {
       floorDb: median(stats.map(s => s.floorDb)), peakDb: Math.max(...stats.map(s => s.peakDb)),
       overFloorDb: Math.max(...stats.map(s => s.overFloorDb)), busyPct: Math.max(...stats.map(s => s.busyPct)), medianMs: round(median(ms)),
@@ -235,6 +246,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
         if (stop() || radio.failed) break;
         progress(`${plan.name}: listening on channel ${c.ch} (${c.mhz} MHz)…`);
         const row = { ch: c.ch, mhz: c.mhz, captures: 0, found: 0, good: 0, bad: 0, cutOff: 0 }, c0 = now();
+        gainLog = [];
         while (now() - c0 < plan.secondsPerChannel * opt.decoderScale * 1000 && d.errors < 3 && !cancelled()) {
           try {
             const cap = await capture({ frequency: c.mhz + off, rate, bits: 8 });
@@ -255,7 +267,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
             else if (keptPlain.length < 6) keptPlain.push(keep);
           } catch (e) { d.errors++; d.lastError = message(e); if (radio.failed) break; }
         }
-        d.channels.push(row);
+        row.gainUsed = gainSummary(); d.channels.push(row);
       }
       d.seconds = round((now() - t0) / 1000, 1);
       d.captureMs = round(16380 / rate * 1000, 2);           // how long one capture listens: a packet longer than this can never fit

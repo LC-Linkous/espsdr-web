@@ -677,3 +677,12 @@ button.linklike:hover { text-decoration: underline; }
 .fwsettings .hint { flex-basis: 100%; margin: 2px 0 6px; font-size: 13px; }
 #srcButtons { flex-wrap: wrap; gap: 6px; }
 #srcCmd { flex: 1 1 320px; padding: 6px 10px; font-family: var(--mono); font-size: 13px; }
+
+/* sniffer panel */
+#snfButtons { flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+#snfButtons select { padding: 3px 6px; font-size: 13px; }
+.snfwrap { max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; margin: 10px 0; }
+.snftable { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12.5px; }
+.snftable th { position: sticky; top: 0; background: var(--panel); text-align: left; padding: 6px 10px; font-weight: 600; border-bottom: 1px solid var(--line); }
+.snftable td { padding: 3px 10px; white-space: nowrap; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.snftable tr.ours td { color: var(--accent); }

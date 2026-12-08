@@ -391,6 +391,7 @@ async function loop() {
       cap.t = Date.now() / 1000;
       lastPeakDbfs = cap.peakDb;
       stats.update(cap);            // data cadence + duty cycle, every burst
+      $('#gainUsed').textContent = cap.gainUsed ? (cap.gainUsed.min === cap.gainUsed.max ? String(cap.gainUsed.min) : `${cap.gainUsed.min}–${cap.gainUsed.max}`) : '—';
       recording.push(cap);          // copies into int8/int16
       // The decoder takes over cap.iq's buffer (zero-copy transfer), so the
       // deferred draw gets its own small copy of the samples it needs.

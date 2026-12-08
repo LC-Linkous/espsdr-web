@@ -11,9 +11,14 @@ name: Build firmware
 # same ESP-IDF commits. Its jobs are separate: if it fails to build, the stock
 # image is still published.
 #
+# sdr-xw: the same upstream commit with the patches in firmware/sdr-xw/patches
+# applied (capture details). sniffer: this project's own reference receiver
+# (firmware/sniffer/). Each image has its own build and publish jobs, so one
+# failing does not hold back the others.
+#
 # Runs by hand (Actions tab -> Build firmware -> Run workflow) and when the
-# index or this file changes. Three builds, about 10 to 15 minutes each on a
-# cold cache.
+# index, a firmware source or this file changes. Twelve builds (four images,
+# three chips), about 10 to 15 minutes each on a cold cache, run side by side.
 
 on:
   workflow_dispatch:
@@ -22,6 +27,8 @@ on:
     paths:
       - firmware/index.json
       - firmware/sigsrc/**
+      - firmware/sniffer/**
+      - firmware/sdr-xw/**
       - .github/workflows/firmware.yml
 
 permissions:
@@ -38,6 +45,7 @@ jobs:
       repo: ${{ steps.plan.outputs.repo }}
       commit: ${{ steps.plan.outputs.commit }}
       tag: ${{ steps.plan.outputs.tag }}
+      xwtag: ${{ steps.plan.outputs.xwtag }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
@@ -65,6 +73,7 @@ jobs:
             echo "repo=$REPO"
             echo "commit=$COMMIT"
             echo "tag=$(jq -r '.images[] | select(.id=="sdr-stock") | .release_tag' firmware/index.json)"
+            echo "xwtag=$(jq -r '.images[] | select(.id=="sdr-xw") | .release_tag' firmware/index.json)"
             echo "matrix=$matrix"
           } >> "$GITHUB_OUTPUT"
           echo "Building $REPO at $COMMIT for $profiles" >> "$GITHUB_STEP_SUMMARY"
@@ -305,3 +314,242 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
 
+  # ---- sdr-xw: ESP-SDR at the pin with this repository's patches ----
+  sdrxw:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Check out this repository (for the patches)
+        uses: actions/checkout@v4
+        with:
+          path: self
+      - name: Check out upstream at the pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ needs.plan.outputs.repo }}
+          ref: ${{ needs.plan.outputs.commit }}
+          path: upstream
+          submodules: recursive
+      - name: Apply this project's patches
+        run: |
+          for p in self/firmware/sdr-xw/patches/*.patch; do echo "applying $p"; git -C upstream apply --verbose "$GITHUB_WORKSPACE/$p"; done
+          git -C upstream status --short
+      - name: Check out the ESP-IDF commit upstream pins for this target
+        uses: actions/checkout@v4
+        with:
+          repository: espressif/esp-idf
+          ref: ${{ matrix.idf_ref }}
+          path: esp-idf
+          submodules: recursive
+      - name: Cache SDK tools
+        uses: actions/cache@v4
+        with:
+          path: ~/.espressif
+          key: idf-${{ runner.os }}-${{ runner.arch }}-${{ matrix.idf_ref }}-${{ matrix.target }}
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git wget flex bison gperf cmake ninja-build ccache libffi-dev libssl-dev python3-venv libusb-1.0-0
+      - name: Install SDK tools
+        env:
+          IDF_TARGET_NAME: ${{ matrix.target }}
+        run: esp-idf/install.sh "$IDF_TARGET_NAME"
+      - name: Build and export (upstream's own build script, patched source)
+        shell: bash
+        env:
+          PROFILE: ${{ matrix.id }}
+          COMMIT: ${{ needs.plan.outputs.commit }}
+        run: |
+          source esp-idf/export.sh
+          cd upstream
+          # upstream's version stamp sees the patched tree and records "<commit>-dirty", which is what the checks expect
+          python tools/build_firmware.py --profile "$PROFILE" --version "$COMMIT-xw" --output "$GITHUB_WORKSPACE/artifacts"
+      - name: Upload the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdrxw-${{ matrix.id }}
+          path: artifacts/${{ matrix.id }}/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdrxw-diagnostics-${{ matrix.id }}
+          path: |
+            upstream/build-${{ matrix.id }}/log/
+            upstream/build-${{ matrix.id }}/sdkconfig
+          retention-days: 7
+
+  publish-sdrxw:
+    needs: [plan, sdrxw]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write      # create the release
+      actions: write       # start the Pages deploy afterwards
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check out upstream (for its collect tool)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ needs.plan.outputs.repo }}
+          ref: ${{ needs.plan.outputs.commit }}
+          path: upstream
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sdrxw-*
+          path: downloaded
+          merge-multiple: false
+      - name: Collect, check, describe
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+        run: |
+          rm -rf downloaded/sdrxw-diagnostics-*
+          python3 upstream/tools/collect_firmware.py --input downloaded --output out/sdr-xw
+          idf=$(echo "$MATRIX" | jq -r '.include[] | "--idf \(.id)=\(.idf_ref)"' | tr '\n' ' ')
+          node tools/firmware_check.mjs --image sdr-xw --dir out/sdr-xw --run-url "$RUN_URL" $idf
+          tar -czf firmware-sdr-xw.tar.gz -C out sdr-xw
+          sha256sum firmware-sdr-xw.tar.gz | tee firmware-sdr-xw.tar.gz.sha256
+          cat out/sdr-xw/build.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.xwtag }}
+          REPO: ${{ needs.plan.outputs.repo }}
+          COMMIT: ${{ needs.plan.outputs.commit }}
+        run: |
+          notes="ESP-SDR from https://github.com/$REPO/tree/$COMMIT with the patches in firmware/sdr-xw/patches of this repository at $GITHUB_SHA applied (capture details: gain used and board time, off unless asked for), for ESP32-C3, ESP32-C5 and ESP32-S3. Licence: GPL-3.0-or-later. build.json inside the archive names the ESP-IDF commit of each build; that, the upstream commit, the patches and this repository's firmware workflow are the complete corresponding source."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" firmware-sdr-xw.tar.gz firmware-sdr-xw.tar.gz.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" firmware-sdr-xw.tar.gz firmware-sdr-xw.tar.gz.sha256 --title "Firmware: espsdr-web build of ESP-SDR at ${COMMIT:0:7}" --notes "$notes" --latest=false --repo "$GITHUB_REPOSITORY"
+          fi
+      - name: Deploy the site so the page serves this build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  # ---- sniffer: this project's own sniffer ----
+  sniffer:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out upstream (for its export tool only)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ needs.plan.outputs.repo }}
+          ref: ${{ needs.plan.outputs.commit }}
+          path: upstream
+      - name: Check out the pinned ESP-IDF commit for this target
+        uses: actions/checkout@v4
+        with:
+          repository: espressif/esp-idf
+          ref: ${{ matrix.idf_ref }}
+          path: esp-idf
+          submodules: recursive
+      - name: Cache SDK tools
+        uses: actions/cache@v4
+        with:
+          path: ~/.espressif
+          key: idf-${{ runner.os }}-${{ runner.arch }}-${{ matrix.idf_ref }}-${{ matrix.target }}
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git wget flex bison gperf cmake ninja-build ccache libffi-dev libssl-dev python3-venv libusb-1.0-0
+      - name: Install SDK tools
+        env:
+          IDF_TARGET_NAME: ${{ matrix.target }}
+        run: esp-idf/install.sh "$IDF_TARGET_NAME"
+      - name: Build and export
+        shell: bash
+        env:
+          PROFILE: ${{ matrix.id }}
+          TARGET: ${{ matrix.target }}
+          XW_BUILD_REV: ${{ github.sha }}
+        run: |
+          source esp-idf/export.sh
+          cd firmware/sniffer
+          idf.py -B "build-$PROFILE" -DIDF_TARGET="$TARGET" -DSDKCONFIG="build-$PROFILE/sdkconfig" build
+          python "$GITHUB_WORKSPACE/upstream/tools/export_web_firmware.py" --build-dir "build-$PROFILE" --output "$GITHUB_WORKSPACE/artifacts/$PROFILE" \
+            --board "$PROFILE" --label "Sniffer ($TARGET)" --version "$XW_BUILD_REV" --allow-larger-flash
+      - name: Upload the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: sniffer-${{ matrix.id }}
+          path: artifacts/${{ matrix.id }}/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sniffer-diagnostics-${{ matrix.id }}
+          path: |
+            firmware/sniffer/build-${{ matrix.id }}/log/
+            firmware/sniffer/build-${{ matrix.id }}/sdkconfig
+          retention-days: 7
+
+  publish-sniffer:
+    needs: [plan, sniffer]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check out upstream (for its collect tool)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ needs.plan.outputs.repo }}
+          ref: ${{ needs.plan.outputs.commit }}
+          path: upstream
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sniffer-*
+          path: downloaded
+          merge-multiple: false
+      - name: Collect, check, describe
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+        run: |
+          rm -rf downloaded/sniffer-diagnostics-*
+          python3 upstream/tools/collect_firmware.py --input downloaded --output out/sniffer
+          idf=$(echo "$MATRIX" | jq -r '.include[] | "--idf \(.id)=\(.idf_ref)"' | tr '\n' ' ')
+          node tools/firmware_check.mjs --image sniffer --dir out/sniffer --run-url "$RUN_URL" $idf
+          tar -czf firmware-sniffer.tar.gz -C out sniffer
+          sha256sum firmware-sniffer.tar.gz | tee firmware-sniffer.tar.gz.sha256
+          cat out/sniffer/build.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: firmware-sniffer
+        run: |
+          notes="espsdr-web sniffer, built from firmware/sniffer at $GITHUB_SHA for ESP32-C3, ESP32-C5 and ESP32-S3. Licence: GPL-3.0-only. It only receives. build.json inside the archive names the ESP-IDF commit of each build. This release is replaced by each new build."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" firmware-sniffer.tar.gz firmware-sniffer.tar.gz.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" firmware-sniffer.tar.gz firmware-sniffer.tar.gz.sha256 --title "Firmware: sniffer" --notes "$notes" --latest=false --repo "$GITHUB_REPOSITORY"
+          fi
+      - name: Deploy the site so the page serves this build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

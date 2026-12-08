@@ -2,6 +2,32 @@
 
 ## [Unreleased] — task-first layout
 
+### Receiver build with capture details, and a sniffer (first versions, not yet run on hardware)
+
+- **SDR receiver, espsdr-web build** (`firmware/sdr-xw/`): ESP-SDR at the pin
+  with one small patch. Boards running it list `XW_META` in `CAPS`; the page
+  then asks for capture details and each capture reports the gain index it
+  was actually taken at (first, lowest, highest, changes within the capture)
+  and the board's clock. Other clients, and this page on a stock board, see
+  the stock protocol. Only the patch is stored here.
+- **Gain is now logged with level.** A "gain used" stat beside the peak
+  level; `espsdr:gain_used` and `espsdr:board_time_us` on every capture of a
+  recording; and in the self-test (report format 7) a gain summary on every
+  rate, sweep channel and decoder channel row, next to its levels.
+- **Sniffer** (`firmware/sniffer/`): this project's own firmware
+  (GPL-3.0-only). The chip's own radio reports each frame it receives with a
+  good checksum, with strength in dBm: Wi-Fi on one channel, BLE advertising,
+  or 802.15.4 on one channel (ESP32-C5). It never transmits. A filter keeps
+  only signal source packets for busy channels.
+- **Sniffer panel** on the Firmware page: choose what to listen to, a live
+  table, and per signal source how many numbered packets arrived and how
+  strong. The summary download holds counts only; the frame log holds nearby
+  devices' addresses and says so.
+- **Build**: four more jobs in the firmware workflow (two per image),
+  publishing `firmware-sdr-xw-3ab3b65` and `firmware-sniffer`.
+- Untested until built and flashed: both firmware images, whether the gain
+  bits read the same on all three chips, and every radio mode of the sniffer.
+
 ### Signal source firmware (first version, not yet run on hardware)
 
 - **`firmware/sigsrc/`**: this project's own firmware (GPL-3.0-only, nothing

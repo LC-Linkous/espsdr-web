@@ -7,6 +7,7 @@ import { initTheme } from './ui/theme.js';
 import { variantFor, chipNames, manifestProblems, loadParts, sourceLinks } from './ui/firmware.js';
 import { flash } from '../flasher/flasher.js';
 import { settingsPart, DEFAULT_SETTINGS, WIFI5_ALLOWED } from './decode/xwsource.js';
+import { initSnifferPanel } from './ui/snifferpanel.js';
 
 const byId = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -37,7 +38,7 @@ async function card(image) {
     ['For', chipNames(image.profiles)],
     ['Licence', image.licence],
     ['Source', src.length ? src : null],
-    ['Changes from that source', image.source?.commit ? (image.source.modified ? 'see the provenance file' : 'none: built as it is') : null],
+    ['Changes from that source', image.source?.commit ? (image.source.modified ? 'a small patch, linked above; listed in the provenance file' : 'none: built as it is') : null],
     ['Built', first ? `${first.build_timestamp || first.build_date || 'date not recorded'}` : null],
   ]));
   const state = el('p', 'fwstate'); root.append(state);
@@ -179,3 +180,5 @@ try {
   ui.send.addEventListener('click', sendTyped); ui.cmd.addEventListener('keydown', e => { if (e.key === 'Enter') sendTyped(); });
   ui.connect.disabled = !canFlash; setOn(false);
 }
+
+initSnifferPanel({ canSerial: canFlash });

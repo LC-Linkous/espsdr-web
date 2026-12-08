@@ -363,6 +363,7 @@ export class EspSdr {
     const info = await this._line();
     const m = /^(ESP32|C2|C3|C5|C6|C61|H2|S2|S3|S31)SDR (\d+) burst (\d+)$/.exec(info);
     if (/^XWSRC\b/.test(info)) throw new Error('This board is running the signal source firmware: it transmits test packets and cannot receive. Control it, or put the receiver firmware back, from the Firmware page (link at the top).');
+    if (/^XWSNF\b/.test(info)) throw new Error('This board is running the sniffer firmware: it reports frames from the chip\'s own radio and does not capture samples. Use it, or put the receiver firmware back, from the Firmware page (link at the top).');
     if (!m) throw new Error('This board is not running ESP-SDR burst firmware (got: "' + info + '"). The About page (link at the top) has the setup steps.');
     this.family = m[1];
     this.protocol = Number(m[2]);
@@ -418,7 +419,23 @@ export class EspSdr {
       } catch { /* an unreadable VERSION reply is not a reason to refuse the board */ }
     }
     this.deviceName = this.family === 'ESP32' ? 'ESP32' : 'ESP32-' + this.family;
-    return { identity: info, protocol: this.protocol, build: this.build, family: this.family, device: this.deviceName, rates: this.rxRates, bandwidth: this.bwLimits, gpio: this.gpioPins };
+    // The espsdr-web build of the receiver lists XW_META in CAPS: it can report, with each capture, when it
+    // finished and which gain indices it was taken at. Stock ESP-SDR does not list it and is never asked.
+    this.xwMeta = false; this.clock = null;
+    if (caps.includes('XW_META')) {
+      try {
+        await this._cmd('XW_META ON');
+        this.xwMeta = (await this._line()) === 'OK';
+        if (this.xwMeta) {
+          // the board's clock against this computer's, good to about the USB round trip (a few ms)
+          const t0 = performance.now(); await this._cmd('XW_TIME?');
+          const m = /^XW_TIME (\d+)$/.exec(await this._line()), t1 = performance.now();
+          if (m) this.clock = { boardUs: Number(m[1]), hostMs: Date.now() - (t1 - t0) / 2, roundTripMs: +(t1 - t0).toFixed(2) };
+          this.onLog('← capture details on (XW_META): gain used and board time come with each capture');
+        }
+      } catch { /* capture details are optional: the board still works without them */ }
+    }
+    return { identity: info, capture_details: this.xwMeta, protocol: this.protocol, build: this.build, family: this.family, device: this.deviceName, rates: this.rxRates, bandwidth: this.bwLimits, gpio: this.gpioPins };
   }
 
   async disconnect() {
@@ -504,7 +521,7 @@ export class EspSdr {
     const bw = bandwidth == null ? this.bwSetting : await this.setBandwidth(bandwidth);
 
     const n = Math.max(nfft, Math.min(this.maxSamples, 16380));
-    let bytes, captureUs, retries = 0;
+    let bytes, captureUs, retries = 0, details = null;
     // Where the time of one capture goes (ms), for the self-test: applying the controls, waiting
     // for the board to capture and answer, reading the samples off the link, and the page's own DSP.
     const timing = { setupMs: performance.now() - start, waitMs: 0, readMs: 0, dspMs: 0 };
@@ -515,12 +532,13 @@ export class EspSdr {
         const header = await this._line();
         const answered = performance.now();
         if (header.startsWith('ERR')) throw new Error(header);
-        const h = /^DATA (\d+) ([0-9a-fA-F]{1,8}) (\d+)$/.exec(header);
+        const h = /^DATA (\d+) ([0-9a-fA-F]{1,8}) (\d+)(?: XW1 (\d+) (\d+) (\d+) (\d+) (\d+))?$/.exec(header);
         if (!h || Number(h[1]) !== n) throw Object.assign(new Error('Bad capture header'), { code: 'DAMAGED' });
         const need = Math.ceil(n * bits * 2 / 8);
         bytes = await this._read(need, performance.now() + 5000, 500);
         if (crc32(bytes) !== parseInt(h[2], 16)) throw Object.assign(new Error('Capture CRC mismatch'), { code: 'DAMAGED' });
         captureUs = Number(h[3]); retries = attempt;
+        details = h[4] ? { boardUs: Number(h[4]), gainUsed: { first: Number(h[5]), min: Number(h[6]), max: Number(h[7]), changes: Number(h[8]) } } : null;
         timing.waitMs = answered - sent; timing.readMs = performance.now() - answered;
         break;
       } catch (e) {
@@ -554,6 +572,9 @@ export class EspSdr {
       }
     }
 
+    // An INFO (from the serial log or the self-test) or a board reset turns capture details off: turn them back on.
+    if (this.xwMeta && !details) { try { await this._cmd('XW_META ON'); if ((await this._line()) !== 'OK') this.xwMeta = false; } catch { /* the next capture will say */ } }
+
     const ps = spectrum(iq, nfft, { window: win, iqCorrect });
     let peak = 0;
     for (let j = 1; j < ps.length; j++) if (ps[j] > ps[peak]) peak = j;
@@ -565,6 +586,8 @@ export class EspSdr {
       peakHz: this.frequency * 1e6 + (peak - nfft / 2) * rate / nfft,
       peakDb: ps[peak],
       captureUs, samples: n, retries,
+      // espsdr-web receiver build only: gain indices the capture was taken at, and the board's clock when it finished
+      gainUsed: details?.gainUsed ?? null, boardUs: details?.boardUs ?? null,
       elapsedMs: performance.now() - start,
     };
   }

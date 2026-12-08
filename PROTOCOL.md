@@ -41,7 +41,17 @@ Commands and `CAPS` words this project adds beyond the baseline start with
 **`XW_`** (for example `XW_TRIG`, advertised as `XW_TRIG` in `CAPS`), so they
 cannot collide with a name upstream introduces later. The page only uses an
 `XW_` command when the board lists it in `CAPS`, which keeps it working with
-stock ESP-SDR. Nothing uses the prefix yet.
+stock ESP-SDR.
+
+**`XW_META`** (the espsdr-web build of the receiver, `firmware/sdr-xw/`). When
+`CAPS` lists it the page sends `XW_META ON` after the stock negotiation and
+`XW_TIME?` once. Each capture's header line then reads
+`DATA <n> <crc32> <us> XW1 <done_us> <gain_first> <gain_min> <gain_max> <gain_changes>`:
+the board's clock (microseconds since power-up) when the capture finished,
+and the receiver gain index of the first sample, the lowest, the highest and
+how many times it changed within the capture. The board turns this off again
+at every `INFO`, so another client always starts with the stock protocol; the
+page turns it back on when a capture arrives without it.
 
 ## Serial
 
@@ -91,7 +101,9 @@ A recording is a `.sigmf` archive: a tar of `<name>.sigmf-meta` (JSON) and
 record → replay is bit-identical. Bursts have gaps, which SigMF carries as one
 `captures[]` entry per burst: `core:sample_start`, per-burst `core:frequency`
 and `core:datetime`, plus `espsdr:gain_mode`, `espsdr:gain_index`,
-`espsdr:filter_mhz` and `espsdr:capture_us`. The sample rate is global, so a
+`espsdr:filter_mhz` and `espsdr:capture_us`, and with the espsdr-web receiver
+build `espsdr:gain_used` (`{first, min, max, changes}`) and
+`espsdr:board_time_us`. The sample rate is global, so a
 recording holds one rate; the recorder stops itself if it changes.
 
 ## Decoder worker

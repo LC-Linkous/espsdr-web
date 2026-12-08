@@ -1,0 +1,148 @@
+diff --git a/docs/protocol.md b/docs/protocol.md
+index 49215bd..cbd78ae 100644
+--- a/docs/protocol.md
++++ b/docs/protocol.md
+@@ -77,3 +77,28 @@ The separate [S31 streaming firmware](s31-streaming.md#iq-packets) sends
+ - On-chip spectra (`SPEC`, all chips): [spectrum.md](spectrum.md)
+ - Continuous decimated I/Q on the S3 (`IQS`): [iq-stream.md](iq-stream.md)
+ - Continuous I/Q over Ethernet/USB on the S31 (separate firmware): [s31-streaming.md](s31-streaming.md)
++
++## espsdr-web additions (XW_META)
++
++This build is ESP-SDR with one optional addition, made by the espsdr-web
++project (https://github.com/LC-Linkous/espsdr-web). Its names start with
++`XW_` so they cannot collide with a later upstream name. With it off, which
++is the state after power-up and after every `INFO`, the protocol is unchanged
++apart from the extra word `XW_META` in the `CAPS` reply of the ESP32-C3,
++ESP32-S3 and C5-family receivers.
++
++| Command | Reply |
++|---|---|
++| `XW_META?` | `XW_META <0 or 1> <version>` |
++| `XW_META ON`, `XW_META OFF` | `OK` |
++| `XW_TIME?` | `XW_TIME <us>`: microseconds since power-up, the clock used below |
++
++While on, every capture's header line is
++
++    DATA <n> <crc32> <us> XW1 <done_us> <gain_first> <gain_min> <gain_max> <gain_changes>
++
++`done_us` is read right after the capture completed and was checked (the
++capture started about `us` earlier, plus the time to check the buffer).
++The gain values are the receiver gain index of bits 20..27 of the captured
++words: of the first sample, the lowest and highest in the capture, and how
++many times it changed from one sample to the next. The payload is unchanged.
+diff --git a/main/common/burst_capture.h b/main/common/burst_capture.h
+index 2a9facc..f90dfae 100644
+--- a/main/common/burst_capture.h
++++ b/main/common/burst_capture.h
+@@ -42,15 +42,42 @@ static size_t wire_size(unsigned n, unsigned format) {
+     return format == 16 ? n * 2 : format == 20 ? packed_size(n) : n * 4;
+ }
+ 
++/* espsdr-web addition (XW_META): when a client has asked for it, the DATA line
++ * also reports when the capture finished and which gain indices it was taken
++ * at. Off after power-up and after INFO, so a client that does not know about
++ * it sees exactly the upstream protocol. See docs/protocol.md. */
++#include "esp_timer.h"
++#define XW_META_VERSION 1
++static bool xw_meta;
++
+ /* Pack n captured samples and send "DATA <n> <crc32> <us>" plus the payload. */
+ static bool burst_send_capture(unsigned n, unsigned format, uint32_t elapsed_us) {
++    /* Taken before packing: the IQ8 and IQ10 formats drop bits 20..27, the gain
++     * index that was active for each sample. */
++    int64_t xw_done_us = esp_timer_get_time();
++    unsigned xw_first = 0, xw_min = 255, xw_max = 0, xw_changes = 0;
++    if (xw_meta) {
++        unsigned previous = (IQ_BUFFER[0] >> 20) & 255u;
++        xw_first = previous;
++        for (unsigned j = 0; j < n; j++) {
++            unsigned g = (IQ_BUFFER[j] >> 20) & 255u;
++            if (g < xw_min) xw_min = g;
++            if (g > xw_max) xw_max = g;
++            if (g != previous) xw_changes++;
++            previous = g;
++        }
++    }
+     size_t bytes = wire_size(n, format);
+     if (format == 16)
+         pack_iq8(n);
+     else if (format == 20)
+         pack_iq(n);
+     uint32_t crc = esp_rom_crc32_le(0, (const uint8_t *)IQ_BUFFER, bytes);
+-    char h[96];
+-    snprintf(h, sizeof(h), "DATA %u %08" PRIx32 " %" PRIu32 "\n", n, crc, elapsed_us);
++    char h[160];
++    if (xw_meta)
++        snprintf(h, sizeof(h), "DATA %u %08" PRIx32 " %" PRIu32 " XW%u %" PRId64 " %u %u %u %u\n", n, crc, elapsed_us,
++                 (unsigned)XW_META_VERSION, xw_done_us, xw_first, xw_min, xw_max, xw_changes);
++    else
++        snprintf(h, sizeof(h), "DATA %u %08" PRIx32 " %" PRIu32 "\n", n, crc, elapsed_us);
+     return send_bytes(h, strlen(h)) && send_bytes(IQ_BUFFER, bytes);
+ }
+diff --git a/main/common/burst_commands.h b/main/common/burst_commands.h
+index 687b521..749a886 100644
+--- a/main/common/burst_commands.h
++++ b/main/common/burst_commands.h
+@@ -30,8 +30,22 @@ static bool burst_common_command(char *line) {
+         char answer[48];
+         snprintf(answer, sizeof(answer), "SYNC %" PRIu64 "\n", nonce);
+         reply(answer);
++    } else if (!strcmp(line, "XW_META?")) {
++        /* espsdr-web addition: state, then the version of the extended DATA line. */
++        char answer[32];
++        snprintf(answer, sizeof(answer), "XW_META %u %u\n", xw_meta ? 1u : 0u, (unsigned)XW_META_VERSION);
++        reply(answer);
++    } else if (!strcmp(line, "XW_META ON") || !strcmp(line, "XW_META OFF")) {
++        xw_meta = line[9] == 'N';
++        reply("OK\n");
++    } else if (!strcmp(line, "XW_TIME?")) {
++        /* The clock the extended DATA line reports: microseconds since power-up. */
++        char answer[40];
++        snprintf(answer, sizeof(answer), "XW_TIME %" PRId64 "\n", esp_timer_get_time());
++        reply(answer);
+     } else if (!strcmp(line, "INFO")) {
+         char answer[48];
++        xw_meta = false; /* a client that starts with INFO gets the upstream protocol */
+         snprintf(answer, sizeof(answer), BURST_ID " 6 burst %u\n", (unsigned)IQ_WORDS);
+         reply(answer);
+     } else if (!strcmp(line, "RANGE?")) {
+diff --git a/main/families/c5_c6_c61/receiver.c b/main/families/c5_c6_c61/receiver.c
+index e083dfa..f746d75 100644
+--- a/main/families/c5_c6_c61/receiver.c
++++ b/main/families/c5_c6_c61/receiver.c
+@@ -337,7 +337,7 @@ static void handle_command(char *line) {
+     char extra;
+     if (!strcmp(line, "CAPS")) {
+         reply(
+-            "CAPS VERSION GPIO SPEC SPECN SPECCAPS SPECSTAT DCT UARTBAUD RXLIMITS GAIN HWAGC IQ8 SERIALLEASE"
++            "CAPS XW_META VERSION GPIO SPEC SPECN SPECCAPS SPECSTAT DCT UARTBAUD RXLIMITS GAIN HWAGC IQ8 SERIALLEASE"
+             " TUNEEXT"
+ #if CONFIG_IDF_TARGET_ESP32C6
+             " RX40 RX16"
+diff --git a/main/targets/esp32c3/receiver.c b/main/targets/esp32c3/receiver.c
+index bda5892..abc895b 100644
+--- a/main/targets/esp32c3/receiver.c
++++ b/main/targets/esp32c3/receiver.c
+@@ -180,7 +180,7 @@ static void handle_command(char *line) {
+     unsigned n;
+     char extra;
+     if (!strcmp(line, "CAPS")) {
+-        reply("CAPS VERSION GPIO SPEC SPECN SPECCAPS SPECSTAT DCT UARTBAUD RXLIMITS SERIALLEASE "
++        reply("CAPS XW_META VERSION GPIO SPEC SPECN SPECCAPS SPECSTAT DCT UARTBAUD RXLIMITS SERIALLEASE "
+ #if CONFIG_ESP_SDR_UART_ENABLED
+               "DUALSERIAL "
+ #endif
+diff --git a/main/targets/esp32s3/receiver.c b/main/targets/esp32s3/receiver.c
+index 6b042aa..16a317b 100644
+--- a/main/targets/esp32s3/receiver.c
++++ b/main/targets/esp32s3/receiver.c
+@@ -469,7 +469,7 @@ static void handle_command(char *line) {
+     unsigned rate __attribute__((unused)); /* only the diagnostic probes use it */
+     char extra;
+     if (!strcmp(line, "CAPS")) {
+-        reply("CAPS VERSION GPIO UARTBAUD RXLIMITS SERIALLEASE "
++        reply("CAPS XW_META VERSION GPIO UARTBAUD RXLIMITS SERIALLEASE "
+ #if CONFIG_ESP_SDR_UART_ENABLED
+               "DUALSERIAL "
+ #endif

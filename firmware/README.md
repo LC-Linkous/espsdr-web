@@ -23,7 +23,13 @@ Binaries are never committed.
 `sigsrc/`: the signal source, this project's own firmware (GPL-3.0-only). See
 `sigsrc/README.md`.
 
+`sniffer/`: the reference receiver on the chip's own radios, also this
+project's own (GPL-3.0-only). See `sniffer/README.md`.
+
+`sdr-xw/`: the patches that turn pinned ESP-SDR into this project's build of
+the receiver (GPL-3.0-or-later). See `sdr-xw/README.md`.
+
 ## Planned
 
-`sdr` (derived from ESP-SDR, with gain and timestamp in the capture header)
-and `sniffer` (native radios), each as its own image with its own card. See `PROVENANCE.md` and the changelog.
+Nothing else has a card yet. Next in the plan: a test tone and gain-table
+calibration, then triggered capture and on-chip decimation as research. See `PROVENANCE.md` and the changelog.

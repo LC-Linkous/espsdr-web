@@ -6,7 +6,7 @@ import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'nod
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { variantFor, chipNames, manifestProblems, loadParts, sourceLinks, sha256 } from '../web/js/ui/firmware.js';
+import { variantFor, chipNames, manifestProblems, loadParts, sourceLinks, sha256, stampFor } from '../web/js/ui/firmware.js';
 import { checkSet } from '../tools/firmware_check.mjs';
 import { flash, chipId, ESPTOOL_VERSION } from '../web/flasher/flasher.js';
 
@@ -32,6 +32,22 @@ assert.ok(readFileSync(new URL('../.github/workflows/upstream-watch.yml', import
   assert.ok(src.settings.offset + src.settings.size <= Number(app[3]) && src.settings.offset >= 0x9000, 'settings sit between the partition table and the application');
   assert.equal(sourceLinks(src, { built_by: 'LC-Linkous/espsdr-web@' + 'b'.repeat(40) })[0].href, 'https://github.com/LC-Linkous/espsdr-web/tree/' + 'b'.repeat(40) + '/firmware/sigsrc');
   assert.ok(!index.planned.some(p => p.name === 'Signal source'));
+}
+
+// ---- the patched receiver: its patch exists, and its builds must carry the "-dirty" stamp of a patched tree ----
+{
+  const xw = index.images.find(i => i.id === 'sdr-xw'), stock = index.images.find(i => i.id === 'sdr-stock');
+  assert.equal(xw.source.commit, stock.source.commit, 'both receiver images are built from the same pin');
+  assert.equal(xw.licence, 'GPL-3.0-or-later'); assert.equal(xw.source.modified, true); assert.equal(xw.derived, true);
+  const patch = readFileSync(new URL(`../${xw.source.patches}/0001-xw-meta.patch`, import.meta.url), 'utf8');
+  for (const word of ['XW_META ON', 'XW_TIME?', 'CAPS XW_META VERSION', ' XW%u %']) assert.ok(patch.includes(word), `the patch has ${word}`);
+  assert.equal(stampFor(xw), xw.source.commit + '-dirty'); assert.equal(stampFor(stock), stock.source.commit);
+  const variant = rev => ({ schema_version: 1, variants: Object.fromEntries(xw.profiles.map(p => [p, { target: p, flash_size: '2MB', git_revision: rev, parts: [{ name: '0-a.bin', offset: 0, size: 16, sha256: 'a'.repeat(64) }] }])) });
+  assert.deepEqual(manifestProblems(variant(xw.source.commit + '-dirty'), xw), []);
+  assert.ok(manifestProblems(variant(xw.source.commit), xw).length, 'an unpatched build is not accepted as the patched image');
+  assert.ok(manifestProblems(variant(xw.source.commit + '-dirty'), stock).length, 'and a patched build is not accepted as the stock one');
+  const snf = index.images.find(i => i.id === 'sniffer');
+  assert.equal(snf.licence, 'GPL-3.0-only'); assert.equal(snf.source.path, 'firmware/sniffer'); assert.equal(index.planned.length, 0);
 }
 
 // ---- a set shaped like the one upstream's tools write ----

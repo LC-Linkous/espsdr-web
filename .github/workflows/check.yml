@@ -62,6 +62,10 @@ jobs:
         run: node tests/wifiofdm_test.mjs
       - name: Packet export (JSON + pcap link types)
         run: node tests/export_test.mjs
+      - name: Every test script (the ones above, and the rest - traces, markers, self-test, firmware, signal source, sniffer, capture details)
+        run: |
+          set -e
+          for t in tests/*.mjs; do echo "== $t"; node "$t"; done
 
   synth:
     name: Fixture generator and decoder agree
