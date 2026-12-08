@@ -4,7 +4,7 @@ What the hardware was measured to do, as opposed to what a datasheet says.
 Every number here comes from a file in `hardware-log/`. Keep this for
 decisions that depend on a limit, such as moving to a custom board.
 
-Last updated 7 December 2026, from the self-test runs of 6 December
+Last updated 7 December 2026, from the self-test runs of 6 and 7 December
 (stock ESP-SDR `3ab3b65`, Edge 158 on Windows, native USB Serial/JTAG).
 
 ## The USB link is the ceiling on capture rate
@@ -39,6 +39,15 @@ Last updated 7 December 2026, from the self-test runs of 6 December
   1 Mbit/s Wi-Fi beacon (2 to 4 ms) does not fit at 16 MS/s.
 - On a busy 5 GHz channel, 23 of 50 captures held any signal.
 
+## What the decoders were seen to do on real air
+
+| Decoder | Confirmed on | Result |
+|---|---|---|
+| Wi-Fi OFDM headers | ESP32-C5, 5 GHz | 416 frame headers in 20 s on channel 44, each matching its measured airtime |
+| BLE advertising | ESP32-C3, ESP32-S3 | 38 and 54 packets with a good CRC-24 in 10 s, from 31 and 33 addresses. About half of what is found passes; a fifth to a quarter runs past the 1.02 ms capture |
+| Wi-Fi 802.11b | ESP32-S3 | ACK, RTS and CTS frames with a good FCS. Beacons are found but never fit in one capture |
+| 802.15.4 | none yet | Nothing was on the air in any run |
+
 ## Levels
 
 - With hardware AGC on, frames arrive at about -10 dBFS regardless of how
@@ -59,4 +68,4 @@ Last updated 7 December 2026, from the self-test runs of 6 December
 | Chip | Measured to receive |
 |---|---|
 | ESP32-C3, ESP32-S3 | 1850 to 2750 MHz. Nothing at 5 GHz: captures succeed and hold noise. |
-| ESP32-C5 | 2200 to 2650 MHz and 5180 to 5800 MHz. Channels 161 and 165 capture cleanly; no frame has been confirmed there yet. |
+| ESP32-C5 | 2200 to 2650 MHz and 5180 to 5805 MHz. Frames were decoded on channel 161 (5805 MHz) on 7 December. Channel 165 (5825 MHz) shows signal but no confirmed frame. |

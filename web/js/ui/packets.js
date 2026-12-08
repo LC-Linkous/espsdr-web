@@ -47,17 +47,25 @@ const HOP_DWELL_MS = 3000; // dwell per channel in auto mode — wall-clock, so 
 // works (the decoder channelizes without decimation), and again the lowest is
 // the longest window — used by Wi-Fi, which needs ~20 MHz of span but no exact
 // ratio. Either way the toggle picks the lowest qualifying rate (audit item 4).
+// `edge`: how far from the edge of the span the channel's centre must stay
+// (the same figure each decoder uses to decide a channel is inside the span).
+// Because the radio is tuned off the channel's centre (hopOffset), the span
+// must reach offset + edge to either side: a rate that is a valid multiple
+// but too narrow for that puts the channel out of the span. That was the case
+// for BLE and 802.15.4 at 4 MS/s on the ESP32-C5, which decoded nothing there
+// until December 2026: the lowest rate that fits is 8 MS/s.
 const DECODER_RATE = {
-  'ble-adv': { unit: 4e6 },
-  'ieee802154': { unit: 4e6 },
-  'wifi-dsss': { min: 16e6 },
-  'wifi-ofdm': { unit: 20e6 },   // 20 MHz channel → a clean 20 MS/s baseband (20/40/80)
+  'ble-adv': { unit: 4e6, edge: 1e6 },
+  'ieee802154': { unit: 4e6, edge: 1.2e6 },
+  'wifi-dsss': { min: 16e6, edge: 5.5e6 },
+  'wifi-ofdm': { unit: 20e6, edge: 8.5e6 },   // 20 MHz channel → a clean 20 MS/s baseband (20/40/80)
 };
 
 export function preferredRate(decoder, rates) {
   const cfg = DECODER_RATE[decoder];
   if (!cfg || !rates || !rates.length) return null;
-  const ok = rates.filter(r => cfg.unit ? r % cfg.unit === 0 : r >= cfg.min).sort((a, b) => a - b);
+  const reach = (Math.abs(HOP_OFFSET[decoder] ?? HOP_OFFSET_DEFAULT) * 1e6 + cfg.edge) * 2;      // narrowest span that still holds the off-tuned channel
+  const ok = rates.filter(r => (cfg.unit ? r % cfg.unit === 0 : r >= cfg.min) && r >= reach).sort((a, b) => a - b);
   return ok.length ? ok[0] : null;
 }
 

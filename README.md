@@ -118,7 +118,7 @@ packet = meta["global"].get("espsdr:packet")       # what the page decoded from 
 
 ## 5 GHz
 
-An ESP32-C5 also receives 5 GHz Wi-Fi (measured upstream at 5180 to 5800 MHz).
+An ESP32-C5 also receives 5 GHz Wi-Fi (5180 to 5805 MHz: upstream measured to 5800, this project decoded frames at 5805).
 With one connected, *Scan 5 GHz* and *Decode 5 GHz Wi-Fi* are enabled, and
 channels 36 to 165 appear in the channel picker, the overlay and occupancy.
 5 GHz Wi-Fi is all OFDM, so the decoder there is the airtime one: it reads

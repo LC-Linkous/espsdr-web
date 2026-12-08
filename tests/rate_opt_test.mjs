@@ -7,7 +7,9 @@ import { preferredRate } from '../web/js/ui/packets.js';
 
 // BLE channelizes at 4 MS/s, so the rate must be a multiple of 4 MHz.
 assert.equal(preferredRate('ble-adv', [80e6, 40e6, 16e6]), 16e6, 'S3: lowest of 80/40/16');
-assert.equal(preferredRate('ble-adv', [80e6, 40e6, 20e6, 10e6, 8e6, 4e6]), 4e6, 'C5: 4 MS/s wins');
+assert.equal(preferredRate('ble-adv', [80e6, 40e6, 20e6, 10e6, 8e6, 4e6]), 8e6, 'C5: 8 MS/s, because at 4 MS/s the channel, tuned 2 MHz off centre, falls outside the span');
+assert.equal(preferredRate('ieee802154', [80e6, 40e6, 20e6, 10e6, 8e6, 4e6]), 8e6, 'C5: the same for 802.15.4');
+assert.equal(preferredRate('wifi-ofdm', [80e6, 40e6, 20e6, 10e6, 8e6, 4e6]), 20e6, 'OFDM is tuned on centre: 20 MS/s still fits');
 assert.equal(preferredRate('ble-adv', [80e6, 40e6]), 40e6, 'only high rates: lowest valid');
 // a rate not divisible by 4 MHz is never chosen
 assert.equal(preferredRate('ble-adv', [10e6, 6e6]), null, 'none divisible by 4 MHz');

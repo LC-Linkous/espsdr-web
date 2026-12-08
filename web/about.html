@@ -106,7 +106,7 @@
     <li><strong>Encrypted traffic decodes to headers.</strong> Most Zigbee and Thread payloads are encrypted; you get addresses and header fields.</li>
     <li><strong>OFDM Wi-Fi is read at the header.</strong> The 802.11a/g decoder recovers rate, length and airtime, not the payload.</li>
     <li><strong>Levels are uncalibrated.</strong> Readings are dBFS until you set a one-point calibration in the Advanced tab; gain steps are table entries, not dB.</li>
-    <li><strong>Tuning depends on the chip.</strong> The firmware accepts 100 to 6000 MHz on every board and cannot tell whether it locked. Measured by ESPARGOS, the C3 and S3 receive from about 1850 to 2750 MHz, and the C5 from 2200 to 2650 and 5180 to 5800 MHz. The page says so when you tune outside your board's range.</li>
+    <li><strong>Tuning depends on the chip.</strong> The firmware accepts 100 to 6000 MHz on every board and cannot tell whether it locked. Measured by ESPARGOS, the C3 and S3 receive from about 1850 to 2750 MHz, and the C5 from 2200 to 2650 and 5180 to 5805 MHz. The page says so when you tune outside your board's range.</li>
     <li><strong>5 GHz needs an ESP32-C5.</strong> With one, <em>Scan 5 GHz</em> and <em>Decode 5 GHz Wi-Fi</em> unlock, with channels 36 to 165 in the picker, the overlay and occupancy. At 5 GHz the decoder reads the header of each frame (rate, length, airtime), one 20 MHz channel at a time; a 40 or 80 MHz frame is recognised when the span covers more than one of its channels.</li>
   </ul>
 </section>

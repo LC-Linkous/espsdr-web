@@ -2,6 +2,21 @@
 
 ## [Unreleased] — task-first layout
 
+### BLE and 802.15.4 on the ESP32-C5: wrong capture rate
+
+- The rate chooser picked 4 MS/s for BLE and 802.15.4 on the C5 (the lowest
+  multiple of 4 MS/s). The radio is tuned 2 MHz off a channel's centre to keep
+  the DC spike out, and at 4 MS/s that puts the channel outside the span, so
+  **the BLE and 802.15.4 presets decoded nothing on a C5**. The chooser now
+  requires the span to hold the off-tuned channel: 8 MS/s on the C5. Other
+  chips are unaffected (16 MS/s was already wide enough). Found by the
+  self-test's decoder check: 0 access addresses in 198 captures on the C5
+  against 89 and 123 on the C3 and S3.
+- **C5 range**: upper edge 5805 MHz (was 5800), from frames decoded on
+  channel 161.
+- Hardware log: three format-5 self-test results (7 December). BLE is
+  confirmed on live air on the C3 and S3; the corrected OFDM decoder on the C5.
+
 ### Firmware: directory, build pipeline, Firmware page
 
 - **`firmware/`**: `index.json` (the images: what each is, licence, source,
