@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.16.0">
+<link rel="stylesheet" href="css/style.css?v=1.17.0">
 </head>
 <body>
 <div class="wrap">
@@ -400,6 +400,7 @@
     <label class="inline" title="Used in the file names, e.g. xiao-esp32-c5">Board label <input type="text" id="stLabel" placeholder="xiao-esp32-c5" size="16"></label>
     <label class="inline" title="Optional: the 5 GHz channel your own access point is on. The decode step then listens there instead of on the strongest channel of the sweep.">Your AP's 5 GHz channel <input type="number" id="stApChannel" min="36" max="165" placeholder="e.g. 44"></label>
     <label class="inline" title="Optional: your access point's channel width, recorded in the file for comparison">width <select id="stApWidth"><option value="" selected>unknown</option><option value="20">20 MHz</option><option value="40">40 MHz</option><option value="80">80 MHz</option><option value="160">160 MHz</option></select></label>
+    <label class="inline" title="How long the decoder check listens on each channel. A burst receiver hears only a few percent of the time, so with a signal source running choose 4× to catch enough of its numbered packets to count.">decoder check <select id="stScale"><option value="1" selected>normal</option><option value="4">4× longer (signal source running)</option></select></label>
     <label class="inline check" title="Reset is the last step. Untick it to leave the board running."><input type="checkbox" id="stReset" checked> include Reset</label>
   </div>
   <div class="logrow">
@@ -455,6 +456,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.16.0"></script>
+<script type="module" src="js/app.js?v=1.17.0"></script>
 </body>
 </html>

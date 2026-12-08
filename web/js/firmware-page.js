@@ -153,7 +153,7 @@ try {
       `${st.running ? 'Transmitting' : 'Silent (send START)'} · source ID ${st.id} · ${st.cycle ? `one type at a time, ${st.dwell_ms / 1000} s each, now ${st.now}` : 'all enabled types at once'} · power ${st.power} dBm · starts ${st.autostart ? 'at power-up' : 'on command'}`,
       one('BLE', st.ble, ', channels 37 38 39'),
       st.z154.supported ? one('802.15.4', st.z154, `, channels ${st.z154.channels.join(' ')}`) : '802.15.4: this chip has no 802.15.4 radio',
-      one('Wi‑Fi', st.wifi, `, ${st.wifi.rate} Mbit/s, channels ${[...st.wifi.channels, ...st.wifi.channels5.filter(Boolean)].join(' ')}, country ${st.country}`),
+      one('Wi‑Fi', st.wifi, `, ${st.wifi.rate === 'CYCLE' ? 'every rate in turn' : st.wifi.rate + ' Mbit/s'}, channels ${[...st.wifi.channels, ...st.wifi.channels5.filter(Boolean)].join(' ')}, country ${st.country}`),
     ].map(t => el('li', null, t)));
   }
   async function refresh() { try { const line = await ask('STATUS?', true); if (line.startsWith('STATUS ')) show(JSON.parse(line.slice(7))); } catch (e) { ui.state.textContent = 'No answer: ' + e.message; } }
@@ -175,7 +175,8 @@ try {
   });
   ui.disconnect.addEventListener('click', async () => { await close(); ui.state.textContent = 'Disconnected.'; });
   const run = async cmd => { try { await ask(cmd); await refresh(); } catch (e) { log('✖ ' + e.message); } };
-  ui.buttons.addEventListener('click', e => { const c = e.target.closest('button')?.dataset.cmd; if (c) run(c); });
+  // a button sends its command; one with several (data-cmds, separated by ;) sends them in order
+  ui.buttons.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.cmd) run(b.dataset.cmd); else if (b.dataset.cmds) for (const c of b.dataset.cmds.split(';')) await run(c.trim()); });
   const sendTyped = () => { const c = ui.cmd.value.trim(); if (c) { ui.cmd.value = ''; run(c); } };
   ui.send.addEventListener('click', sendTyped); ui.cmd.addEventListener('keydown', e => { if (e.key === 'Enter') sendTyped(); });
   ui.connect.disabled = !canFlash; setOn(false);

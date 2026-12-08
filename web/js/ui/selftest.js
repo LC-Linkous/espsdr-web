@@ -74,7 +74,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
     browser: typeof navigator !== 'undefined' ? { userAgent: navigator.userAgent, hardwareConcurrency: navigator.hardwareConcurrency ?? null } : null,
     board: { device: radio.deviceName ?? null, family, protocol: radio.protocol ?? null, build: radio.build ?? null, captureDetails: !!radio.xwMeta, clock: radio.clock ?? null, caps: radio.caps ? [...radio.caps] : null,
       rates: radio.rxRates ?? null, simulated: !!session.simulated, supports5GHz: has5, measuredRange: rangeText(family) || null },
-    expected: { apChannel: opt.apChannel, apWidthMHz: opt.apWidth },
+    expected: { apChannel: opt.apChannel, apWidthMHz: opt.apWidth, decoderScale: opt.decoderScale },
     settings: base,
     steps: {}, summary: [], cancelled: false,
   };
@@ -338,7 +338,7 @@ export async function runSelfTest({ radio, session = {}, settings, pageRate = nu
 /** The Diagnostics-tab UI. `run(options, progress, cancelled)` is supplied by the page and wraps runSelfTest. */
 export function initSelfTest({ log, session, run }) {
   const ui = { run: $('#stRun'), quick: $('#stDecoders'), cancel: $('#stCancel'), json: $('#stDownload'), rec: $('#stRecording'), status: $('#stStatus'), summary: $('#stSummary'),
-    label: $('#stLabel'), ch: $('#stApChannel'), width: $('#stApWidth'), reset: $('#stReset') };
+    label: $('#stLabel'), ch: $('#stApChannel'), width: $('#stApWidth'), reset: $('#stReset'), scale: $('#stScale') };
   let busy = false, cancel = false, result = null;
   const urls = [];
   function refresh() {
@@ -356,7 +356,7 @@ export function initSelfTest({ log, session, run }) {
     busy = true; cancel = false; result = null; ui.summary.replaceChildren(); refresh();
     log('[self-test] started');
     try {
-      result = await run({ label: ui.label.value.trim(), apChannel: ui.ch.value ? Number(ui.ch.value) : null, apWidth: ui.width.value ? Number(ui.width.value) : null, reset: ui.reset.checked, only },
+      result = await run({ label: ui.label.value.trim(), apChannel: ui.ch.value ? Number(ui.ch.value) : null, apWidth: ui.width.value ? Number(ui.width.value) : null, reset: ui.reset.checked, decoderScale: Number(ui.scale.value) || 1, only },
         text => { ui.status.textContent = text; }, () => cancel);
       for (const line of result.report.summary) { const li = document.createElement('li'); li.textContent = line; ui.summary.appendChild(li); log('[self-test] ' + line); }
       ui.status.textContent = (result.report.cancelled ? 'Cancelled. ' : 'Done. ') + 'Download the JSON' + (result.recording ? ` and the recordings (${result.recording.files.length} in one file).` : '.');

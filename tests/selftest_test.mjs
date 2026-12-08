@@ -89,7 +89,7 @@ const quick = { secondsPerRate: 0.05, sweepCaptures: 2, decodeSeconds: 0.4, keep
 {
   const { report } = await runSelfTest({ radio: fakeRadio({ family: 'C5' }), settings, options: { ...quick, apChannel: 149, apWidth: 80, reset: false } });
   assert.equal(report.board.supports5GHz, true); assert.equal(report.steps.decode5.ch, 149); assert.equal(report.steps.decode5.chosenBy, 'the channel you entered');
-  assert.deepEqual(report.expected, { apChannel: 149, apWidthMHz: 80 }); assert.deepEqual(report.steps.reset, { skipped: 'not selected' });
+  assert.deepEqual(report.expected, { apChannel: 149, apWidthMHz: 80, decoderScale: 0.03 }); assert.deepEqual(report.steps.reset, { skipped: 'not selected' });
   assert.equal(report.steps.sweep.channels.find(c => c.ch === 165).inMeasuredRange, false, 'channel 165 is above the measured range and is flagged');
 }
 // ---- the simulator: no commands, nothing to interrupt or reset, still a report ----

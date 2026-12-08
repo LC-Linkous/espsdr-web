@@ -193,12 +193,12 @@ static int ble_event(struct ble_gap_event *ev, void *arg)
     static frame_t f;                                           // only the NimBLE host task calls this
     // Rebuilt as the body of the advertising PDU: the 6-byte address, then the data. The radio does not
     // say which of channels 37, 38, 39 it was heard on, so the channel is 0.
-    unsigned n = ev->disc.length_data;
-    if (n > SNAP_MAX - 6) n = SNAP_MAX - 6;
+    const unsigned all = 6u + ev->disc.length_data;
+    const unsigned keep = all < snap ? all : snap;              // snap is at least 16, so the address always fits
     f.kind = 'B'; f.channel = 0; f.rssi = ev->disc.rssi; f.a = ev->disc.event_type; f.b = ev->disc.addr.type;
     memcpy(f.data, ev->disc.addr.val, 6);
-    memcpy(f.data + 6, ev->disc.data, n);
-    f.len = (uint16_t)(6 + n); f.kept = f.len;
+    memcpy(f.data + 6, ev->disc.data, keep - 6);
+    f.len = (uint16_t)all; f.kept = (uint16_t)keep;
     f.t_us = esp_timer_get_time();
     push(&f, false);
     return 0;
@@ -285,6 +285,7 @@ static void listen(sniff_mode_t want, unsigned ch, const char *echo)
     esp_err_t e = want == MODE_WIFI ? wifi_listen(ch) : want == MODE_BLE ? ble_listen() : want == MODE_Z154 ? z154_listen(ch) : ESP_OK;
     if (e != ESP_OK) { last_err = e; say("ERR %s 0x%x", echo, (unsigned)e); return; }
     channel = want == MODE_BLE || want == MODE_OFF ? 0 : ch;
+    last_err = 0;
     seen = dropped = reported = filtered = 0;
     mode = want;
     say("OK %s", echo);

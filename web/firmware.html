@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Firmware · espsdr-web</title>
 <meta name="description" content="Put firmware on an ESP32 board from the browser: the images espsdr-web builds, what each is and where it comes from.">
-<link rel="stylesheet" href="css/style.css?v=1.16.0">
+<link rel="stylesheet" href="css/style.css?v=1.17.0">
 </head>
 <body>
 <header>
@@ -48,6 +48,8 @@
       <button class="small" data-cmd="BLE ON">BLE on</button><button class="small" data-cmd="BLE OFF">BLE off</button>
       <button class="small" data-cmd="Z154 ON">802.15.4 on</button><button class="small" data-cmd="Z154 OFF">802.15.4 off</button>
       <button class="small" data-cmd="WIFI ON" title="Experimental">Wi‑Fi on</button><button class="small" data-cmd="WIFI OFF">Wi‑Fi off</button>
+      <button class="small" data-cmds="BLE ON 20; Z154 ON 10; Z154CH 15" title="For checking an SDR receiver, which listens only a few percent of the time: BLE every 20 ms, 802.15.4 every 10 ms on channel 15 only. Not saved unless you press Save.">Dense test pattern</button>
+      <button class="small" data-cmds="BLE ON 100; Z154 ON 50; Z154CH 15,20,25,26" title="Back to the default pattern: BLE every 100 ms, 802.15.4 every 50 ms on channels 15, 20, 25, 26.">Default pattern</button>
       <button class="small" data-cmd="SAVE" title="Keep the current settings across power cycles">Save</button>
     </div>
     <div class="logrow">
@@ -104,6 +106,6 @@
 <footer>
   <p>espsdr-web · <a href="./">the tool</a> · <a href="about.html">about</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/firmware/PROVENANCE.md">firmware provenance</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/LICENSES.md">licences</a></p>
 </footer>
-<script type="module" src="js/firmware-page.js?v=1.16.0"></script>
+<script type="module" src="js/firmware-page.js?v=1.17.0"></script>
 </body>
 </html>

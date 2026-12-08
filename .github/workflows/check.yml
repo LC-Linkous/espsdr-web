@@ -62,6 +62,8 @@ jobs:
         run: node tests/wifiofdm_test.mjs
       - name: Packet export (JSON + pcap link types)
         run: node tests/export_test.mjs
+      - name: The firmware's own source, compiled for this machine and run (signal source, sniffer)
+        run: sh firmware/test/run.sh "$RUNNER_TEMP/fw-host" | grep -v '^F \|^[<>] '
       - name: Every test script (the ones above, and the rest - traces, markers, self-test, firmware, signal source, sniffer, capture details)
         run: |
           set -e

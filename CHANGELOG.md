@@ -2,6 +2,29 @@
 
 ## [Unreleased] — task-first layout
 
+### Coverage audit and test plan
+
+- **`docs/test-plan.md`**: what the automatic tests cover and do not, and the
+  bench plan for the three new firmware images (six steps, what to save, what
+  passes, what each result decides).
+- **The firmware's real source now runs on a PC** (`firmware/test/`): a
+  stand-in for the ESP-IDF calls with a clock the test moves, a scripted
+  serial port and radios that write down what they were asked. The signal
+  source's schedule, one-at-a-time mode, every command, saved settings and
+  failure counting, and the sniffer on all three radios, are checked this way
+  in CI; `tests/firmware_host_test.mjs` then reads what they print with the
+  page's own code. The receiver patch is tested against upstream's real
+  shared code inside the firmware workflow.
+- **Two sniffer faults found by it and fixed before any board ran it**: a BLE
+  advertisement longer than the frame start reported the wrong length, and
+  an old error code stayed in `STATUS?` after a later success.
+- **Signal source control**: *Dense test pattern* and *Default pattern*
+  buttons. A burst receiver hears a few percent of the time, so the default
+  pattern is nearly invisible to it; the dense one is not.
+- **Self-test**: a *decoder check* length choice (normal, or 4× longer for
+  runs with a signal source), recorded in the report.
+- **CI** runs every test script; several newer ones were never in its list.
+
 ### Receiver build with capture details, and a sniffer (first versions, not yet run on hardware)
 
 - **SDR receiver, espsdr-web build** (`firmware/sdr-xw/`): ESP-SDR at the pin

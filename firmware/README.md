@@ -29,6 +29,14 @@ project's own (GPL-3.0-only). See `sniffer/README.md`.
 `sdr-xw/`: the patches that turn pinned ESP-SDR into this project's build of
 the receiver (GPL-3.0-or-later). See `sdr-xw/README.md`.
 
+## Testing without a board
+
+`test/`: a stand-in for ESP-IDF (`fake_idf/`) that lets the signal source and
+the sniffer be compiled and run on a PC, and the tests that do so
+(`sh firmware/test/run.sh`). `test/sdrxw_host.c` tests the receiver patch
+against upstream's source and runs in the firmware workflow. See
+`docs/test-plan.md` for what this covers and what only a board can show.
+
 ## Planned
 
 Nothing else has a card yet. Next in the plan: a test tone and gain-table
