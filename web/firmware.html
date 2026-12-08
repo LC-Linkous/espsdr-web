@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Firmware · espsdr-web</title>
+<meta name="description" content="Put firmware on an ESP32 board from the browser: the images espsdr-web builds, what each is and where it comes from.">
+<link rel="stylesheet" href="css/style.css?v=1.13.0">
+</head>
+<body>
+<header>
+  <h1><a class="plainlink" href="./">espsdr-web</a></h1>
+  <p class="tag">Firmware: what the board runs, and putting it there.</p>
+  <nav aria-label="Page">
+    <button id="themeToggle" class="small" type="button" aria-pressed="false" title="Switch between the dark and light theme">Light theme</button>
+    <a href="./">Back to the tool</a>
+    <a href="about.html">About &amp; limits</a>
+    <a href="https://github.com/LC-Linkous/espsdr-web">Source</a>
+  </nav>
+</header>
+
+<main class="about fwpage">
+  <section class="panel">
+    <h2>Firmware images</h2>
+    <p>Each card is one firmware image this project builds. A board runs one at a time; flashing another replaces it, and takes about half a minute.
+      Every image here is built by this repository's <em>Build firmware</em> workflow from the source named on its card, and each file is checked against its SHA-256 before it is written.</p>
+    <p class="hint">Flashing needs Chrome or Edge on a laptop or desktop. If the tool is open in another tab and connected to the board, press Disconnect there first: only one page can hold the port.
+      <strong>Flashing erases what is on the board.</strong></p>
+    <p id="fwNoSerial" class="warn" hidden>This browser has no Web Serial, so it cannot flash a board. The cards below still show what each image is.</p>
+    <p id="fwStatus" class="hint" role="status">Loading the list of images…</p>
+  </section>
+  <div id="fwCards" class="fwcards"></div>
+  <section class="panel">
+    <h2>If a board does not answer</h2>
+    <ol class="setupsteps">
+      <li>Use the board's own USB port (the one wired to the chip), with a cable that carries data.</li>
+      <li>Hold <strong>BOOT</strong>, tap <strong>RESET</strong>, release <strong>BOOT</strong>, then press Flash again. On Seeed XIAO boards the two buttons are the small ones beside the USB socket.</li>
+      <li>After flashing, the board restarts by itself. If the tool then cannot connect, tap RESET once. A board that ran CircuitPython before may need it twice.</li>
+    </ol>
+    <p class="hint">The stock image is also available from ESPARGOS's own <a href="https://espargos.net/espsdr/app/flash.html">installer</a>, which builds from the same source.</p>
+  </section>
+</main>
+
+<footer>
+  <p>espsdr-web · <a href="./">the tool</a> · <a href="about.html">about</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/firmware/PROVENANCE.md">firmware provenance</a> · <a href="https://github.com/LC-Linkous/espsdr-web/blob/main/LICENSES.md">licences</a></p>
+</footer>
+<script type="module" src="js/firmware-page.js?v=1.13.0"></script>
+</body>
+</html>

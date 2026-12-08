@@ -200,7 +200,8 @@ function decodeLSig(I, Q) {
   // coarse CFO from the STF autocorrelation
   let cr = 0, ci = 0;
   for (let k = 0; k < 128; k++) { const ar = I[p0 + k], ai = Q[p0 + k], br = I[p0 + k + 16], bi = Q[p0 + k + 16]; cr += ar * br + ai * bi; ci += ar * bi - ai * br; }
-  let x = derot(I, Q, Math.atan2(ci, cr) / 16, p0);
+  const coarse = Math.atan2(ci, cr) / 16;
+  let x = derot(I, Q, coarse, p0);
   // fine timing: cross-correlate the known L-LTF near +160
   let bestC = -1, ltfStart = 160;
   for (let off = 152; off <= 168; off++) {
@@ -232,7 +233,91 @@ function decodeLSig(I, Q) {
   conf /= 48;
   const coded = new Array(48); for (let k = 0; k < 48; k++) coded[k] = soft[PERM[k]];
   const sig = parseSignal(viterbi(coded, 24));
-  return { ...sig, detStart: p0, detMetric: det.metric, bpskConf: conf };
+  // _work: what the data-symbol view needs to carry on from here (x is frequency-corrected, indexed from p0)
+  const sigEq = new Float32Array(96); for (let i = 0; i < 48; i++) { const e = cmul(w, eq[sc2bin(DATA_SC[i])]); sigEq[2 * i] = e[0]; sigEq[2 * i + 1] = e[1]; }
+  return { ...sig, detStart: p0, detMetric: det.metric, bpskConf: conf, _work: { x, H, sigStart, cfo: coarse + fine, sigEq } };
+}
+
+// ---- data symbols, per subcarrier ----
+// Pilot polarity p0..p126 (17.3.5.10): the scrambler x^7 + x^4 + 1 started
+// from all ones, a 0 giving +1 and a 1 giving -1. p0 belongs to SIGNAL, so
+// data symbol n uses p(n+1).
+const PILOT_POLARITY = (() => { const p = []; let s = 0x7f; for (let k = 0; k < 127; k++) { const b = ((s >> 6) ^ (s >> 3)) & 1; s = ((s << 1) | b) & 0x7f; p.push(b ? -1 : 1); } return p; })();
+
+/** What each data subcarrier carries at a given rate, and the ideal points (unit average power). */
+export const MODULATION = { 6: 'BPSK', 9: 'BPSK', 12: 'QPSK', 18: 'QPSK', 24: '16-QAM', 36: '16-QAM', 48: '64-QAM', 54: '64-QAM' };
+export function idealPoints(mod) {
+  if (mod === 'BPSK') return [[-1, 0], [1, 0]];
+  const levels = mod === 'QPSK' ? [-1, 1] : mod === '16-QAM' ? [-3, -1, 1, 3] : [-7, -5, -3, -1, 1, 3, 5, 7];
+  const k = 1 / Math.sqrt(mod === 'QPSK' ? 2 : mod === '16-QAM' ? 10 : 42), out = [];
+  for (const a of levels) for (const b of levels) out.push([a * k, b * k]);
+  return out;
+}
+
+/**
+ * Which generation of Wi-Fi a frame is, from the two symbols after the legacy
+ * header. Newer frames all announce 6 Mbit/s there and then say who they are:
+ *   802.11ax (HE)   repeats the legacy header symbol; announced length not a multiple of 3
+ *   802.11be (EHT)  repeats it too; announced length a multiple of 3
+ *   802.11n (HT)    two symbols of BPSK turned 90 degrees (on the Q axis)
+ *   802.11ac (VHT)  one ordinary BPSK symbol, then one turned 90 degrees
+ * Anything else at 6 Mbit/s is a plain legacy frame. This reads energy on the
+ * I and Q axes; it does not decode those fields.
+ */
+function frameFormat(sigEq, symbols, length) {
+  if (symbols.length < 2) return { name: 'unknown', why: 'fewer than two symbols after the header are in the capture' };
+  const axis = s => { let i = 0, q = 0; for (let k = 0; k < 48; k++) { i += s.eq[2 * k] ** 2; q += s.eq[2 * k + 1] ** 2; } return q / (i + q + 1e-12); };   // share of power on Q: ~0 BPSK, ~1 turned
+  let dot = 0, pa = 0, pb = 0; for (let k = 0; k < 48; k++) { dot += sigEq[2 * k] * symbols[0].eq[2 * k]; pa += sigEq[2 * k] ** 2; pb += symbols[0].eq[2 * k] ** 2; }
+  const repeat = dot / Math.sqrt(pa * pb + 1e-12), q1 = axis(symbols[0]), q2 = axis(symbols[1]);
+  const m = { repeatOfHeader: +repeat.toFixed(2), qShare1: +q1.toFixed(2), qShare2: +q2.toFixed(2) };
+  // Both newer generations repeat the header; they differ in the length they announce: a multiple of 3 is 802.11be.
+  if (repeat > 0.6) return length % 3 === 0
+    ? { name: '802.11be (EHT)', why: 'the symbol after the header repeats it, and the announced length is a multiple of 3', ...m }
+    : { name: '802.11ax (HE)', why: 'the symbol after the header repeats it, and the announced length is not a multiple of 3', ...m };
+  if (q1 > 0.7 && q2 > 0.7) return { name: '802.11n (HT)', why: 'both symbols after the header are BPSK turned 90 degrees', ...m };
+  if (q1 < 0.3 && q2 > 0.7) return { name: '802.11ac (VHT)', why: 'ordinary BPSK, then BPSK turned 90 degrees', ...m };
+  return { name: 'legacy (802.11a/g)', why: 'the symbols after the header are ordinary data', ...m };
+}
+
+/**
+ * One frame's data symbols as their subcarriers saw them. Nothing is decoded:
+ * this is the measurement, at three stages, so none of them is lost:
+ *   raw    the 64 FFT bins of each symbol, after frequency correction only
+ *   eq     the 48 data subcarriers divided by the channel estimate and turned
+ *          by that symbol's pilot phase: the constellation
+ *   plus the channel estimate, the frequency offset and each pilot phase,
+ *   which are exactly what was divided or rotated out.
+ * I, Q: one 20 MHz channel at 20 MS/s containing the frame's start.
+ * Returns null if no valid header is found.
+ */
+export function ofdmSubcarriers(I, Q, { maxSymbols = 120 } = {}) {
+  const d = decodeLSig(I, Q);
+  if (!d || !d.parityOk || !d.reservedOk || d.rate == null || !(d.length > 0)) return null;
+  const { x, H, sigStart } = d._work;
+  const total = (airtimeUs(d.rate, d.length) - 20) / 4, mod = MODULATION[d.rate], ideal = idealPoints(mod);
+  const symbols = []; let errSum = 0, refSum = 0;
+  for (let n = 0; n < total && symbols.length < maxSymbols; n++) {
+    const at = sigStart + 80 * (n + 1);
+    if (at + 64 > x.length) break;                              // the capture (or the window) ends here
+    const Y = fft(x.slice(at, at + 64));
+    const raw = new Float32Array(128); for (let b = 0; b < 64; b++) { raw[2 * b] = Y[b][0]; raw[2 * b + 1] = Y[b][1]; }
+    const eqAt = m => { const bin = sc2bin(m), h = H[bin], hm = mag2(h) || 1e-12; return [(Y[bin][0] * h[0] + Y[bin][1] * h[1]) / hm, (Y[bin][1] * h[0] - Y[bin][0] * h[1]) / hm]; };
+    const pol = PILOT_POLARITY[(n + 1) % 127];
+    let pr = 0, pi = 0; for (const m of PILOTS) { const e = eqAt(m), pv = PILOT_VAL[String(m)] * pol; pr += e[0] * pv; pi += e[1] * pv; }
+    const phase = Math.atan2(pi, pr), w = [Math.cos(-phase), Math.sin(-phase)];
+    const eq = new Float32Array(96);
+    for (let k = 0; k < 48; k++) {
+      const e = cmul(w, eqAt(DATA_SC[k])); eq[2 * k] = e[0]; eq[2 * k + 1] = e[1];
+      let best = Infinity; for (const p of ideal) { const dd = (e[0] - p[0]) ** 2 + (e[1] - p[1]) ** 2; if (dd < best) best = dd; }
+      errSum += best; refSum += 1;                              // ideal points have unit average power
+    }
+    symbols.push({ n, pilotPhaseRad: phase, pilotLevel: Math.hypot(pr, pi) / 4, raw, eq });
+  }
+  const format = d.rate === 6 ? frameFormat(d._work.sigEq, symbols, d.length) : { name: 'legacy (802.11a/g)', why: 'only 6 Mbit/s headers wrap the newer formats' };
+  const Hout = new Float32Array(128); for (let b = 0; b < 64; b++) if (H[b]) { Hout[2 * b] = H[b][0]; Hout[2 * b + 1] = H[b][1]; }
+  return { rate: d.rate, length: d.length, modulation: mod, format, signal: d._work.sigEq, start: d.detStart, symbolsInFrame: total, symbols,
+    channel: Hout, cfoHz: d._work.cfo * OFDM_RATE / (2 * Math.PI), dataSubcarriers: DATA_SC.slice(), pilotSubcarriers: PILOTS.slice(),
+    evmDb: symbols.length ? 10 * Math.log10(Math.max(errSum / refSum, 1e-12)) : null };
 }
 
 // Noise-floor power (15th-percentile window), as in the other decoders.

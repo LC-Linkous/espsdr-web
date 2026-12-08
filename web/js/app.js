@@ -33,7 +33,7 @@ import { $ } from './plot/dom.js';
 import { initConsole } from './ui/console.js';
 import { initTheme } from './ui/theme.js';
 import { BurstStore } from './ui/bursts.js';
-import { packetSamples } from './ui/constellation.js';
+import { packetSamples, ofdmPoints, packetExport } from './ui/constellation.js';
 import { receives, supports5GHz, rangeText } from './device/ranges.js';
 import { SigmfRecorder } from './record/sigmf.js';
 import { initBoard } from './ui/board.js';
@@ -180,7 +180,7 @@ function render({ bins, center, rate, iq, seq }) {
   // The per-capture views stay on the held burst while one is held.
   if (held) return;
   spectrum.draw(bins, center, rate);
-  if (iq) { if (iqMode() !== 'packet') iqView.draw(iq); if (tdSource() !== 'selected') timeView.draw(iq, rate); }
+  if (iq) { if (!iqSel()) iqView.draw(iq); if (tdSource() !== 'selected') timeView.draw(iq, rate); }
 }
 
 // ---- holding one burst ----
@@ -190,7 +190,7 @@ function drawHeld() {
   spectrum.avg = null;             // this burst alone, not blended into the running average
   spectrum.draw(f.bins, f.center, f.rate);
   timeView.draw(f.iq, f.rate);
-  if (iqMode() !== 'packet' || !held.packet || !drawPacketIq(held.packet)) iqView.draw(f.iq);
+  if (!iqSel() || !held.packet || !drawPacketIq(held.packet)) iqView.draw(f.iq);
 }
 const redrawHeld = () => { if (held) requestAnimationFrame(drawHeld); };
 
@@ -220,21 +220,36 @@ function releaseBurst() {
 // held, else the one selected in the dock, else the newest that passes the
 // dock's filter. Filter to one address and they follow that device alone.
 const iqMode = () => $('#iqMode').value, tdSource = () => $('#tdSource').value;
+const iqSel = () => iqMode() !== 'raw';      // either Selection mode: the packet's samples, or its OFDM subcarriers
 const selectionPacket = () => held?.packet || packets.selected() || packets.latestMatching();
 const RAW_IQ_NOTE = $('#iqreadout').textContent;
 const frameFor = p => p === packets.selected() && selectedFrame ? selectedFrame : bursts.get(p.burst);
 function drawPacketIq(p) {
-  const frame = frameFor(p), r = frame && packetSamples(frame, p);
+  const frame = frameFor(p);
+  const who = [p.type, p.addr && p.addr !== '—' ? p.addr : null].filter(Boolean).join(' · ');
+  let why = '';
+  if (frame && iqMode() === 'ofdm') {
+    const o = ofdmPoints(frame, p);
+    if (o) {
+      const s = o.sub, legacy = s.format.name.startsWith('legacy');
+      iqView.draw(o.iq, o.ideal);
+      $('#iqreadout').textContent = `${who} on ${o.mhz} MHz: ${s.modulation} on 48 subcarriers, ${s.symbols.length} of ${s.symbolsInFrame} data symbols in capture #${p.burst}`
+        + ` (${s.symbols.length * 48} points). Format: ${s.format.name}. Error ${s.evmDb == null ? 'n/a' : s.evmDb.toFixed(1) + ' dB'} against the circles; frequency offset ${(s.cfoHz / 1e3).toFixed(1)} kHz, removed.`
+        + (legacy ? '' : ' Only the header of this frame is legacy: what follows is the newer format\'s own fields and data, laid out differently, so most points are not expected to land on the circles.');
+      return true;
+    }
+    why = p.decoder === 'wifi-ofdm' ? ' Per-subcarrier view: this frame\'s header could not be found again, so its plain samples are shown.' : ' Per-subcarrier view is for Wi‑Fi OFDM frames; this packet\'s plain samples are shown.';
+  }
+  const r = frame && packetSamples(frame, p);
   if (!r) return false;
   iqView.draw(r.iq);
-  const who = [p.type, p.addr && p.addr !== '—' ? p.addr : null].filter(Boolean).join(' · ');
   $('#iqreadout').textContent = `${who || 'packet'} on ${r.mhz} MHz: ${r.kept} samples at ${r.rate / 1e6} MS/s, ${(r.cutoff * 2 / 1e6).toFixed(1)} MHz wide`
     + (r.gated ? `, the part of capture #${p.burst} where that channel was on the air` : ` (all of capture #${p.burst}: the packet did not stand out from the noise on its channel)`)
-    + '. Scaled to fit; not full scale.';
+    + '. Scaled to fit; not full scale.' + why;
   return true;
 }
 function refreshPacketIq() {
-  if (iqMode() !== 'packet') { $('#iqreadout').textContent = RAW_IQ_NOTE; redrawHeld(); return; }
+  if (!iqSel()) { $('#iqreadout').textContent = RAW_IQ_NOTE; redrawHeld(); return; }
   const p = selectionPacket();
   if (p && drawPacketIq(p)) return;
   iqView.draw(new Float32Array(0));
@@ -250,12 +265,24 @@ function refreshSelectionTime() {
   $('#tdreadout').textContent = $('#decDecoder').value === 'off' ? 'Selection: turn a decoder on. This view then shows the capture each packet came from.' : 'Selection: waiting for a packet that passes the dock\'s filter.';
 }
 function refreshSelection() {
-  $('#iq').closest('.viewblock').dataset.source = iqMode() === 'packet' ? 'selected' : 'live';
+  $('#iq').closest('.viewblock').dataset.source = iqSel() ? 'selected' : 'live';
   $('#timedomain').closest('.viewblock').dataset.source = tdSource() === 'selected' ? 'selected' : 'live';
-  if (iqMode() === 'packet') refreshPacketIq();
+  if (iqSel()) refreshPacketIq();
   refreshSelectionTime();
 }
 $('#tdSource').addEventListener('change', refreshSelection);
+// Export: every stage of the selected packet's samples, with nothing scaled or corrected away.
+let iqExportUrl = null;
+$('#iqExport').addEventListener('click', () => {
+  const p = selectionPacket(), frame = p && frameFor(p), data = frame && packetExport(frame, p, { version: VERSION });
+  if (!data) { log('[export] no packet to export: turn a decoder on and select a packet whose capture is still in memory'); return; }
+  if (iqExportUrl) URL.revokeObjectURL(iqExportUrl);
+  iqExportUrl = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = iqExportUrl;
+  a.download = `espsdr-packet-${String(p.type || 'packet').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-capture${p.burst}-${data.exported.replace(/[:T]/g, '-').slice(0, 19)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  log(`[export] ${a.download}: capture samples, channel samples` + (data.ofdm ? `, ${data.ofdm.symbolsInCapture} OFDM symbols raw and equalised` : '') + ', nothing normalised');
+});
 $('#iqMode').addEventListener('change', () => { refreshPacketIq(); refreshSelection(); });
 $('#pktClear').addEventListener('click', () => { tracePanel.clear(); refreshSelection(); });
 $('#decDecoder').addEventListener('change', () => { if (!held) refreshSelection(); });

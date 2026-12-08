@@ -12,7 +12,7 @@
   // Apply the remembered theme before the stylesheet paints, so the page does not flash dark first.
   try { if (localStorage.getItem('espsdr-web.theme') === 'light') document.documentElement.dataset.theme = 'light'; } catch (e) {}
 </script>
-<link rel="stylesheet" href="css/style.css?v=1.11.0">
+<link rel="stylesheet" href="css/style.css?v=1.13.0">
 </head>
 <body>
 <div class="wrap">
@@ -24,6 +24,7 @@
     spectrum, waterfall and packet decoding over Web Serial.</p>
   <nav aria-label="Page">
     <button id="themeToggle" class="small" type="button" aria-pressed="false" title="Switch between the dark and light theme">Light theme</button>
+    <a href="firmware.html">Firmware</a>
     <a href="about.html">About &amp; limits</a>
     <a href="https://github.com/LC-Linkous/espsdr-web">Source</a>
   </nav>
@@ -163,7 +164,7 @@
       <div class="emptystate" id="emptyState">
         <p class="emptytitle">Nothing to show yet</p>
         <p>Plug in a board over USB, run the simulator, or open a .sigmf recording.
-          New board? <a href="about.html#setup">Put the firmware on it first</a>.</p>
+          New board? <a href="firmware.html">Put the firmware on it first</a>.</p>
         <div class="emptyactions">
           <button id="emptyConnect" class="primary">Connect board</button>
           <button id="emptySim">Try simulator</button>
@@ -248,7 +249,8 @@
   </div>
   <div class="viewblock" data-view="iq" data-label="I/Q scatter">
     <div class="viewtools">
-      <label class="inline" title="Live: every sample of each capture, across the whole span. Selection: only the samples of the selected packet, on its own channel, while it was on the air.">Shows <select id="iqMode"><option value="raw" selected>Live</option><option value="packet">Selection</option></select></label>
+      <label class="inline" title="Live: every sample of each capture, across the whole span. Selection: only the samples of the selected packet, on its own channel, while it was on the air. Per subcarrier: for a Wi‑Fi OFDM frame, its data subcarriers after equalising, where BPSK, QPSK and QAM show as separate points.">Shows <select id="iqMode"><option value="raw" selected>Live</option><option value="packet">Selection</option><option value="ofdm">Selection, per subcarrier (Wi‑Fi OFDM)</option></select></label>
+      <button id="iqExport" class="small" title="Download the selected packet's samples at every stage: as captured, after channel filtering, and for OFDM the raw FFT bins, the channel estimate and the equalised subcarriers. Nothing is normalised; scale factors are listed, not applied.">Export packet data</button>
     </div>
     <canvas id="iq" width="300" height="300"></canvas>
     <div class="spechint" id="iqreadout">Raw samples, one dot each. The scatter stays uncorrected even with image reject on.</div>
@@ -452,6 +454,6 @@
 </footer>
 
 </div>
-<script type="module" src="js/app.js?v=1.11.0"></script>
+<script type="module" src="js/app.js?v=1.13.0"></script>
 </body>
 </html>

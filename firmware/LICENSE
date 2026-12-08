@@ -1,0 +1,25 @@
+Licences of the firmware in this directory
+==========================================
+
+This directory does not share the repository's top-level licence line by
+line. Each firmware image has its own:
+
+sdr-stock, and any later "sdr" image derived from ESP-SDR
+    GNU General Public License, version 3 or (at your option) any later
+    version (GPL-3.0-or-later). ESP-SDR is Copyright its authors (see
+    https://github.com/ESPARGOS/esp-sdr) and is published under that
+    licence; an image built from it, changed or not, keeps it.
+
+Images written from scratch for this project (signal source, sniffer),
+when they are added
+    GNU General Public License, version 3 only (GPL-3.0-only),
+    Copyright (C) 2026 LC Linkous, like the rest of the repository.
+
+The text of version 3 of the licence is in ../LICENSE. PROVENANCE.md in
+this directory records, per image, where every part came from.
+
+Binaries: the built images are distributed from this project's GitHub
+releases and its website. The complete corresponding source of each is the
+upstream commit and the ESP-IDF commit named in that image's build.json
+(shipped next to the binaries) together with this repository at the commit
+that built it.

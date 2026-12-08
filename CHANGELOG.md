@@ -2,6 +2,54 @@
 
 ## [Unreleased] — task-first layout
 
+### Firmware: directory, build pipeline, Firmware page
+
+- **`firmware/`**: `index.json` (the images: what each is, licence, source,
+  chips, release), `PROVENANCE.md`, `LICENSE`, `README.md`. It holds no source
+  or binaries yet.
+- **Build firmware workflow** (`.github/workflows/firmware.yml`, run by hand
+  or when the index changes): checks out ESPARGOS/esp-sdr at the pinned commit
+  `3ab3b65`, **unchanged**, builds ESP32-C3, ESP32-C5 and ESP32-S3 with
+  upstream's own build script and pinned ESP-IDF, checks the result
+  (`tools/firmware_check.mjs`: parts, hashes, the stamped revision is the pin
+  and not dirty), publishes it as a release, and starts a site deploy.
+- **Pages deploy** copies each release into `web/firmware/` first
+  (`tools/firmware_fetch.mjs`), so binaries are served from the site's own
+  origin and never committed. A missing release is skipped.
+- **Firmware page** (`web/firmware.html`, linked from the header): one card per
+  image with what it is, chips, licence, source links and build date. Flash
+  detects the chip on the chosen port, refuses if there is no build for it
+  before anything is erased, checks each part against its SHA-256, writes and
+  verifies it, and resets the board. Cards for the three planned images.
+- **`web/flasher/`** (Apache-2.0): adapted from the author's fox-bench flasher
+  to write multi-part ESP-IDF builds, with esptool-js 0.7.0 vendored.
+- **Upstream watch** is monthly and keeps one issue, rewriting it.
+- **`docs/measured-limits.md`**: what the three boards were measured to do
+  (USB throughput, capture rates, listening share, control timings, range).
+- New tests: `tests/firmware_test.mjs`.
+
+### Wi-Fi OFDM per subcarrier, frame format, and an export that keeps everything
+
+- **I/Q scatter → "Selection, per subcarrier (Wi-Fi OFDM)"**: the selected
+  frame's 48 data subcarriers for each data symbol in the capture, after
+  equalising, with circles where the rate's own constellation sits (BPSK,
+  QPSK, 16-QAM or 64-QAM). The plain scatter of an OFDM frame is a disc; this
+  is where the modulation shows. Nothing is decoded from the payload.
+- **Frame format** in the readout and the export: legacy 802.11a/g, 802.11n,
+  802.11ac, 802.11ax or 802.11be, read from the two symbols after the legacy
+  header (a repeated header, or BPSK turned 90 degrees). On a real 5 GHz
+  recording the frames it calls 802.11ax all announce a length that is not a
+  multiple of 3, which is that format's own rule and was not used to pick them.
+- **Export packet data** (I/Q scatter): one JSON for the selected packet with
+  every stage as measured and nothing normalised: the samples as captured, the
+  channel after filtering, which samples the scatter kept and the factor it
+  scaled them by, and for OFDM the frequency offset, the channel estimate, and
+  per symbol the raw FFT bins, the pilot phase and the equalised subcarriers.
+  A test rebuilds each stage from the one before it.
+- The fixture `fixtures/wifiofdm_12db` now carries real BPSK / QPSK / 16-QAM /
+  64-QAM payloads with pilots (regenerated).
+- New: `tests/ofdm_constellation_test.mjs`.
+
 ### BLE decoder: wrong whitening seed
 
 - **No real BLE packet had ever passed its CRC.** The whitening register was

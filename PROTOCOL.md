@@ -23,7 +23,7 @@ upstream does, and it does not move when upstream moves.
 ### When upstream changes
 
 `.github/workflows/upstream-watch.yml` runs `node tools/upstream_watch.mjs`
-weekly. If any pinned file differs upstream, or the protocol number in
+monthly (and by hand from the Actions tab), keeping at most one issue open. If any pinned file differs upstream, or the protocol number in
 upstream's command table changes, it opens an issue (or comments on the open
 one) with links to the changes. Nothing is updated automatically. For each
 change, decide one of:

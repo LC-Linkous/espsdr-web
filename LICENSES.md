@@ -6,11 +6,17 @@ The top-level licence is the **GNU General Public License, version 3**
 | What | Where | Licence | Why |
 |---|---|---|---|
 | ESP-SDR serial client | `web/js/device/espsdr.js` (and the frozen copy in `web/classic/`) | **GPL-3.0-or-later** | Adapted from espsdr-demo's `radio.js`, which contains portions from [ESPARGOS/esp-web-sdr](https://github.com/ESPARGOS/esp-sdr) (GPL-3.0-or-later). It keeps the licence it arrived with. |
+| Browser flasher | `web/flasher/` (`flasher.js`, `md5.js`) | **Apache-2.0**, © 2026 Lauren Linkous | Adapted from the author's own fox-bench flasher, which is published under Apache-2.0; kept under it so the two can share fixes. See `web/flasher/NOTICE`. |
+| esptool-js 0.7.0 (Espressif), which bundles pako 2.1.0 | `web/flasher/vendor/esptool-js/` | **Apache-2.0** (pako: MIT AND Zlib) | Vendored unchanged; the page loads no code from a CDN. |
+| Firmware images | built by CI, published as releases, described in `firmware/` | per image: see `firmware/LICENSE` | The stock SDR image is ESP-SDR, **GPL-3.0-or-later**. No firmware source or binary is stored in this repository yet. |
 | Everything else | the rest, including `web/classic/`, `tests/`, `tools/`, `fixtures/`, `hardware-log/` and the documents | **GPL-3.0-only**, © 2026 LC Linkous | Original work (much of it first written for [espsdr-demo](https://github.com/interactive-hardware-interfacing/espsdr-demo) by the same author, copied here by the copyright holder). |
 
 Files that carry an `SPDX-License-Identifier` line say the same thing in
 machine-readable form. A file without one is covered by the row it falls
 under in the table.
+
+Apache-2.0 code may be combined into a GPLv3 work, so the flasher does not
+change the licence of the whole.
 
 ## How the two fit together
 

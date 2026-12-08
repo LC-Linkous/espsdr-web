@@ -1,0 +1,180 @@
+name: Build firmware
+
+# Builds the firmware images listed in firmware/index.json and publishes each
+# as a GitHub release, which the Pages deploy then copies into the site.
+#
+# sdr-stock: ESPARGOS/esp-sdr at the pinned commit, UNCHANGED, built with
+# upstream's own tools/build_firmware.py and the ESP-IDF commit upstream pins
+# for each target. Nothing from upstream is stored in this repository.
+#
+# Runs by hand (Actions tab -> Build firmware -> Run workflow) and when the
+# index or this file changes. Three builds, about 10 to 15 minutes each on a
+# cold cache.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - firmware/index.json
+      - .github/workflows/firmware.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firmware
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      repo: ${{ steps.plan.outputs.repo }}
+      commit: ${{ steps.plan.outputs.commit }}
+      tag: ${{ steps.plan.outputs.tag }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pin
+        run: |
+          echo "repo=$(jq -r '.images[] | select(.id=="sdr-stock") | .source.repo' firmware/index.json)" >> "$GITHUB_OUTPUT"
+          echo "commit=$(jq -r '.images[] | select(.id=="sdr-stock") | .source.commit' firmware/index.json)" >> "$GITHUB_OUTPUT"
+      - name: Check out upstream at the pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.pin.outputs.repo }}
+          ref: ${{ steps.pin.outputs.commit }}
+          path: upstream
+      - id: plan
+        env:
+          REPO: ${{ steps.pin.outputs.repo }}
+          COMMIT: ${{ steps.pin.outputs.commit }}
+        run: |
+          test "$(git -C upstream rev-parse HEAD)" = "$COMMIT"
+          profiles=$(jq -c '.images[] | select(.id=="sdr-stock") | .profiles' firmware/index.json)
+          # upstream's own catalogue gives each profile its target and pinned ESP-IDF commit
+          matrix=$(python3 upstream/tools/build_firmware.py --matrix | jq -c --argjson want "$profiles" '{include: [.include[] | select(.id as $i | $want | index($i))]}')
+          test "$(echo "$matrix" | jq '.include | length')" = "$(echo "$profiles" | jq 'length')"
+          {
+            echo "repo=$REPO"
+            echo "commit=$COMMIT"
+            echo "tag=$(jq -r '.images[] | select(.id=="sdr-stock") | .release_tag' firmware/index.json)"
+            echo "matrix=$matrix"
+          } >> "$GITHUB_OUTPUT"
+          echo "Building $REPO at $COMMIT for $profiles" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Check out upstream at the pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ needs.plan.outputs.repo }}
+          ref: ${{ needs.plan.outputs.commit }}
+          path: upstream
+          submodules: recursive
+      - name: Check out the ESP-IDF commit upstream pins for this target
+        uses: actions/checkout@v4
+        with:
+          repository: espressif/esp-idf
+          ref: ${{ matrix.idf_ref }}
+          path: esp-idf
+          submodules: recursive
+      - name: Cache SDK tools
+        uses: actions/cache@v4
+        with:
+          path: ~/.espressif
+          key: idf-${{ runner.os }}-${{ runner.arch }}-${{ matrix.idf_ref }}-${{ matrix.target }}
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git wget flex bison gperf cmake ninja-build ccache libffi-dev libssl-dev python3-venv libusb-1.0-0
+      - name: Install SDK tools
+        env:
+          IDF_TARGET_NAME: ${{ matrix.target }}
+        run: esp-idf/install.sh "$IDF_TARGET_NAME"
+      - name: Build and export (upstream's own build script)
+        shell: bash
+        env:
+          PROFILE: ${{ matrix.id }}
+          COMMIT: ${{ needs.plan.outputs.commit }}
+        run: |
+          source esp-idf/export.sh
+          cd upstream
+          python tools/build_firmware.py --profile "$PROFILE" --version "$COMMIT" --output "$GITHUB_WORKSPACE/artifacts"
+          # the source tree must still be exactly the pinned commit
+          test -z "$(git status --porcelain --untracked-files=no)"
+      - name: Upload the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.id }}
+          path: artifacts/${{ matrix.id }}/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostics-${{ matrix.id }}
+          path: |
+            upstream/build-${{ matrix.id }}/log/
+            upstream/build-${{ matrix.id }}/sdkconfig
+          retention-days: 7
+
+  publish:
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write      # create the release
+      actions: write       # start the Pages deploy afterwards
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check out upstream (for its collect tool)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ needs.plan.outputs.repo }}
+          ref: ${{ needs.plan.outputs.commit }}
+          path: upstream
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-*
+          path: downloaded
+          merge-multiple: false
+      - name: Collect, check, describe
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+        run: |
+          python3 upstream/tools/collect_firmware.py --input downloaded --output out/sdr-stock
+          idf=$(echo "$MATRIX" | jq -r '.include[] | "--idf \(.id)=\(.idf_ref)"' | tr '\n' ' ')
+          node tools/firmware_check.mjs --image sdr-stock --dir out/sdr-stock --run-url "$RUN_URL" $idf
+          tar -czf firmware-sdr-stock.tar.gz -C out sdr-stock
+          sha256sum firmware-sdr-stock.tar.gz | tee firmware-sdr-stock.tar.gz.sha256
+          cat out/sdr-stock/build.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          REPO: ${{ needs.plan.outputs.repo }}
+          COMMIT: ${{ needs.plan.outputs.commit }}
+        run: |
+          notes="Stock ESP-SDR, built unchanged from https://github.com/$REPO/tree/$COMMIT for ESP32-C3, ESP32-C5 and ESP32-S3. Licence: GPL-3.0-or-later. build.json inside the archive names the ESP-IDF commit of each build; that, the commit above and this repository's firmware workflow are the complete corresponding source. Flash it from the project's Firmware page."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" firmware-sdr-stock.tar.gz firmware-sdr-stock.tar.gz.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" firmware-sdr-stock.tar.gz firmware-sdr-stock.tar.gz.sha256 --title "Firmware: stock ESP-SDR at ${COMMIT:0:7}" --notes "$notes" --latest=false --repo "$GITHUB_REPOSITORY"
+          fi
+      - name: Deploy the site so the page serves this build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

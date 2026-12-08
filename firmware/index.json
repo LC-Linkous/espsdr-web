@@ -1,0 +1,43 @@
+{
+ "about": "The firmware images this project builds and offers from its Firmware page. Each is built by .github/workflows/firmware.yml and published as a GitHub release; the Pages deploy copies the release into the site. No binaries are stored in the repository.",
+ "schema": 1,
+ "images": [
+  {
+   "id": "sdr-stock",
+   "name": "SDR receiver, stock ESP-SDR",
+   "kind": "sdr",
+   "summary": "ESPARGOS's ESP-SDR, built without any change from the commit this project is pinned to. It is the firmware the page and its protocol baseline were written against.",
+   "licence": "GPL-3.0-or-later",
+   "derived": false,
+   "source": {
+    "repo": "ESPARGOS/esp-sdr",
+    "commit": "3ab3b65bb62f2d9427ee33c2c3b627427e729294",
+    "modified": false
+   },
+   "profiles": [
+    "esp32c3",
+    "esp32c5",
+    "esp32s3"
+   ],
+   "release_tag": "firmware-sdr-stock-3ab3b65",
+   "path": "sdr-stock"
+  }
+ ],
+ "planned": [
+  {
+   "name": "SDR receiver, espsdr-web build",
+   "summary": "Derived from ESP-SDR, wire-compatible with it, adding the gain used and a timestamp to each capture.",
+   "licence": "GPL-3.0-or-later"
+  },
+  {
+   "name": "Signal source",
+   "summary": "A second board that transmits known BLE, Wi-Fi and 802.15.4 packets on a schedule, so tests have something certain to receive.",
+   "licence": "GPL-3.0-only"
+  },
+  {
+   "name": "Sniffer",
+   "summary": "The board's own Wi-Fi, BLE and 802.15.4 radios reporting real frames, to check the SDR decoders against.",
+   "licence": "GPL-3.0-only"
+  }
+ ]
+}

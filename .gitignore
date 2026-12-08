@@ -2,3 +2,5 @@
 node_modules/
 __pycache__/
 *.pyc
+# built firmware, copied in by tools/firmware_fetch.mjs at deploy time
+web/firmware/

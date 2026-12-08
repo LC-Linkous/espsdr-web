@@ -23,6 +23,7 @@
   <nav aria-label="Page">
     <button id="themeToggle" class="small" type="button" aria-pressed="false" title="Switch between the dark and light theme">Light theme</button>
     <a href="./">Back to the tool</a>
+    <a href="firmware.html">Firmware</a>
     <a href="https://github.com/LC-Linkous/espsdr-web">Source</a>
   </nav>
 </header>
@@ -57,11 +58,12 @@
 <section class="panel" id="setup">
   <h2>Set up a board</h2>
   <ol class="setupsteps">
-    <li><strong>Put the firmware on it.</strong> Open ESPARGOS's
-      <a href="https://espargos.net/espsdr/app/flash.html">browser firmware installer</a> in Chrome or Edge, connect to the board,
-      choose the profile for your chip and the newest build, and install. If the installer cannot connect, hold the board's
+    <li><strong>Put the firmware on it.</strong> Open this site's <a href="firmware.html">Firmware page</a> in Chrome or Edge and
+      flash the stock SDR image: it is ESPARGOS's ESP-SDR, built unchanged from the commit this tool is pinned to. ESPARGOS's own
+      <a href="https://espargos.net/espsdr/app/flash.html">browser firmware installer</a> does the same job from their newest build:
+      connect to the board, choose the profile for your chip, and install. If the installer cannot connect, hold the board's
       BOOT button while connecting. <strong>Installing replaces whatever firmware is on the board.</strong></li>
-    <li><strong>Close the installer tab</strong> so the serial port is free, then press the board's reset button or unplug and replug it.
+    <li><strong>Close the installer tab</strong> (if you used theirs) so the serial port is free, then press the board's reset button or unplug and replug it.
       A board that was held in its download mode to flash it, which is usual when replacing CircuitPython or another firmware that
       owns the USB port, stays silent until it is reset; it can take a second try.</li>
     <li><strong>Open <a href="./">the tool</a></strong> in Chrome or Edge on a laptop or desktop, click <em>Connect board</em>,
@@ -117,7 +119,7 @@
   <ul>
     <li>The <em>Board</em> tab shows the protocol number and firmware build your board reports, and says so if they differ from what the page is tested against.</li>
     <li><a href="https://github.com/LC-Linkous/espsdr-web/blob/main/PROTOCOL.md">PROTOCOL.md</a> lists every command the page relies on and what happens when upstream changes one.</li>
-    <li>A weekly check compares upstream's protocol files with the pinned versions and opens an issue if they move. Nothing updates by itself.</li>
+    <li>A monthly check compares upstream's protocol files with the pinned versions and opens an issue if they move. Nothing updates by itself.</li>
   </ul>
 </section>
 

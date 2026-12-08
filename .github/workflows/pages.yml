@@ -1,6 +1,9 @@
 name: Deploy to GitHub Pages
 
-# Deploys web/ as the site root on every push to main.
+# Deploys web/ as the site root on every push to main. Before uploading, the
+# built firmware (GitHub releases named in firmware/index.json) is copied into
+# web/firmware/ so the Firmware page can fetch it from the site's own origin.
+# A release that does not exist yet is skipped; the page says "not built yet".
 
 on:
   push:
@@ -24,6 +27,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Put the built firmware into the site
+        run: node tools/firmware_fetch.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

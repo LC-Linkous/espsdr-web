@@ -654,3 +654,17 @@ button.linklike:hover { text-decoration: underline; }
 .mktable .mkactions { display: flex; gap: 4px; justify-content: flex-end; }
 .mktable .mkactions button { padding: 1px 8px; font-size: 12px; font-weight: 400; }
 .mktable td:nth-child(5) { white-space: nowrap; }
+
+/* ---- Firmware page ---- */
+.fwcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; margin: 14px 0; }
+.fwcard h2 { margin-top: 0; }
+.fwcard.planned { opacity: .72; border-style: dashed; }
+.fwfacts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 10px 0; font-size: 14px; }
+.fwfacts dt { color: var(--muted); }
+.fwfacts dd { margin: 0; overflow-wrap: anywhere; }
+.fwstate { margin: 10px 0; font-size: 14px; }
+.fwstate.warn, #fwStatus.warn { color: var(--yellow, #e3b341); }
+.fwbar { flex: 1 1 160px; height: 10px; }
+.fwlog { margin-top: 8px; }
+.fwlog pre { max-height: 220px; overflow: auto; margin: 6px 0 0; padding: 8px 10px; font: 12px/1.45 var(--mono); background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; white-space: pre-wrap; }
+.fwdone { font-size: 14px; }

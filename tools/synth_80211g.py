@@ -110,15 +110,36 @@ def frame(rate, length):
     return np.concatenate([stf_time(), ltf_time(), ofdm_symbol(f)])  # 400 samples
 
 
+MOD_LEVELS = {6: None, 9: None, 12: [-1, 1], 18: [-1, 1], 24: [-3, -1, 1, 3], 36: [-3, -1, 1, 3],
+              48: [-7, -5, -3, -1, 1, 3, 5, 7], 54: [-7, -5, -3, -1, 1, 3, 5, 7]}
+
+
+def pilot_polarity():
+    """p0..p126: scrambler x^7 + x^4 + 1 from all ones; 0 -> +1, 1 -> -1 (17.3.5.10)."""
+    s, out = 0x7F, []
+    for _ in range(127):
+        b = ((s >> 6) ^ (s >> 3)) & 1
+        s = ((s << 1) | b) & 0x7F
+        out.append(-1 if b else 1)
+    return out
+
+
 def payload(rng, rate, length):
-    """Random QPSK data symbols for the frame's data airtime."""
+    """Data symbols for the frame's data airtime: random points of the rate's own
+    modulation (BPSK, QPSK, 16-QAM or 64-QAM, unit average power) on the 48 data
+    subcarriers, and the four pilots with their polarity. The bits are random,
+    not a coded MAC frame: nothing here decodes the payload, it looks at it."""
     nsym = (airtime_us(rate, length) - 20) // 4
-    out = []
-    for _ in range(nsym):
+    lv, pol, out = MOD_LEVELS[rate], pilot_polarity(), []
+    for n in range(nsym):
         f = np.zeros(NFFT, complex)
-        for m in range(-26, 27):
-            if m != 0:
-                f[sc2bin(m)] = (rng.choice([-1, 1]) + 1j * rng.choice([-1, 1])) / np.sqrt(2)
+        for m in DATA_SC:
+            if lv is None:
+                f[sc2bin(m)] = rng.choice([-1, 1])
+            else:
+                f[sc2bin(m)] = (rng.choice(lv) + 1j * rng.choice(lv)) / np.sqrt(2 * np.mean(np.square(lv)))
+        for m in PILOTS:
+            f[sc2bin(m)] = PILOT_VAL[m] * pol[(n + 1) % 127]
         out.append(ofdm_symbol(f))
     return np.concatenate(out) if out else np.zeros(0, complex)
 
