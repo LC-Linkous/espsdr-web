@@ -1,0 +1,16 @@
+# espsdr-web test tone: common settings for every chip.
+CONFIG_ESPTOOLPY_FLASHSIZE_2MB=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_FREERTOS_HZ=1000
+# The serial port is the command protocol: nothing else writes to it.
+CONFIG_ESP_CONSOLE_NONE=y
+CONFIG_LOG_DEFAULT_LEVEL_NONE=y
+CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
+# Espressif's RF test functions (esp_phy_cert_test.h), as in ESP-IDF's
+# examples/phy/cert_test, which also turns both watchdogs off: the test
+# functions hold the CPU while they set the radio up.
+CONFIG_ESP_PHY_ENABLE_CERT_TEST=y
+CONFIG_ESP_TASK_WDT_EN=n
+CONFIG_ESP_INT_WDT=n
+CONFIG_BT_ENABLED=y

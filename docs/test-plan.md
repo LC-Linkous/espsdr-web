@@ -222,10 +222,40 @@ Decides: whether raw Wi-Fi transmit works at all on this ESP-IDF, and at
 which rates. Nothing else depends on it; if `failed` equals the attempts,
 stop there and send the `STATUS?` line (the `err` value says why).
 
+### Step G: test tone (added with the tone image; any board as the tone, a receiver on the espsdr-web build, about 15 minutes)
+
+Boards a metre apart. Receiver tuned to 2441 MHz at its lowest rate, manual
+gain in the middle of its range.
+
+1. Flash *Test tone* to `xiao-esp32-c5-b`. *Test tone* panel → Connect.
+2. Carrier at 2440 MHz, attenuation 20 dB, hold 60 s, *Start carrier*. A
+   single narrow line should appear 1 MHz below the centre of the spectrum.
+   Put a marker on it and note frequency and level.
+3. Attenuation 30 dB, start again: the line should drop by about 10 dB.
+4. Let one run out: the line should disappear by itself when the countdown
+   reaches zero. Close the page during another: it should still disappear.
+5. *Start Wi‑Fi packets*, channel 6, 54 Mbit/s, receiver on Wi-Fi channel 6
+   at 20 MS/s or more with the OFDM constellation view: a 64-QAM grid?
+6. Repeat item 2 with the tone on the C3 and the S3 if there is time.
+
+| Check | Pass |
+|---|---|
+| Carrier frequency | within about 0.1 MHz of 2440 (crystal error is a few tens of kHz) |
+| 10 dB more attenuation | 8 to 12 dB lower on the receiver, while not clipping |
+| Automatic stop | with and without the page |
+| Wi-Fi packets | frames decode as 54 Mbit/s; constellation shows 64 points |
+
+Decides: whether the published RF test functions work on this ESP-IDF and
+these boards, which gain calibration and the 8 MS/s experiment both need
+(`docs/firmware-research.md`).
+
+Send: the marker readings from items 2 and 3, and the `STATUS?` text if the
+board refuses anything.
+
 ### Order and time
 
-A (waiting) → B (20 min) → C (10) → D (15) → E (25) → F (15). About an hour
-and a half at the bench. B is independent of C to F and can be done on
+A (waiting) → B (20 min) → C (10) → D (15) → E (25) → F (15) → G (15). About
+an hour and three quarters at the bench. B is independent of C to F and can be done on
 another day. If time is short, C and D alone answer the two newest
 questions.
 

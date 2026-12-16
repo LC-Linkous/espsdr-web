@@ -40,6 +40,16 @@ build whose stamped revision is not the pinned commit or is marked dirty.
 | Consulted while writing | ESP-IDF's `examples/bluetooth/nimble/blecent` (scan parameters) and `examples/ieee802154/ieee802154_cli` (promiscuous receive), read, not copied. ESP-SDR's `main/targets/esp32c3/receiver.c` showed that Wi-Fi mode NULL with promiscuous on allows `esp_wifi_set_channel`; that is a fact about the ESP-IDF API, no code was taken. |
 | Build tools borrowed | As for `sigsrc`: upstream's export and collect tools package the build. |
 
+## tone: test tone
+
+| | |
+|---|---|
+| Source | `firmware/tone/` in this repository |
+| Licence | GPL-3.0-only, Copyright (C) 2026 LC Linkous |
+| Derived from | Nothing. Written for this project against ESP-IDF's public `esp_phy_cert_test.h` at the commit upstream pins (`25fe69f`). No ESP-SDR code and none of its private PHY calls: only the documented functions `esp_phy_rftest_config`, `esp_phy_rftest_init`, `esp_phy_wifi_tx_tone`, `esp_phy_bt_tx_tone`, `esp_phy_wifi_tx`, `esp_phy_ble_tx`, `esp_phy_test_start_stop`, `esp_wifi_power_domain_on`. |
+| Consulted while writing | ESP-IDF's `examples/phy/cert_test` (Apache-2.0) for the order of the set-up calls, the use of a task for the packet functions, and its `sdkconfig.defaults`. Read, not copied. |
+| Linked into the image | ESP-IDF (Apache-2.0) and Espressif's binary RF test library (`librftest`), enabled by `CONFIG_ESP_PHY_ENABLE_CERT_TEST` for this image only. |
+
 ## sigsrc: signal source
 
 | | |
@@ -62,6 +72,7 @@ build whose stamped revision is not the pinned commit or is marked dirty.
 
 | Date | Image | What |
 |---|---|---|
+| 2026-12-08 | tone | First version written: carrier by frequency or channel, Wi-Fi and BLE test packets, automatic stop. Run on a PC against a stand-in. Not yet built or run. |
 | 2026-12-08 | sdr-xw | Patch written against the pin: capture details (`XW_META`). Shared code compiled on a PC against stand-in headers. Not yet built or run. |
 | 2026-12-08 | sniffer | First version written: Wi-Fi monitor, passive BLE scan, 802.15.4 receive, one line per frame. Not yet built or run. |
 | 2026-12-08 | sigsrc | First version written: BLE, 802.15.4, experimental Wi-Fi, settings partition, serial commands. Not yet built or run. |

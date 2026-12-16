@@ -2,6 +2,22 @@
 
 ## [Unreleased] — task-first layout
 
+### Test tone image, and firmware research (not yet run on hardware)
+
+- **Test tone** (`firmware/tone/`): this project's own firmware
+  (GPL-3.0-only) on Espressif's published RF test functions. A steady carrier
+  at any even MHz from 2402 to 2480 with attenuation in quarter-dB steps, or
+  continuous Wi-Fi test packets at a chosen rate (802.11b, BPSK to 64-QAM,
+  802.11n) or BLE test packets. It never starts by itself and stops by itself
+  after a hold time. A separate image because the RF test functions take over
+  the radio. A *Test tone* panel on the Firmware page drives it.
+- **`docs/firmware-research.md`**: what reading upstream's capture code and
+  ESP-IDF showed about a test tone, triggered capture, on-chip decimation and
+  gain calibration, with a recommendation for each.
+- Its source runs on a PC with the other two (`firmware/test/tone_host.c`),
+  and its status replies are read by the page's code in
+  `tests/firmware_host_test.mjs`.
+
 ### Coverage audit and test plan
 
 - **`docs/test-plan.md`**: what the automatic tests cover and do not, and the

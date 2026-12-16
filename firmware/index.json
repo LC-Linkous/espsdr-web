@@ -88,6 +88,26 @@
    ],
    "release_tag": "firmware-sniffer",
    "path": "sniffer"
+  },
+  {
+   "id": "tone",
+   "name": "Test tone",
+   "kind": "source",
+   "summary": "A steady, unmodulated carrier at a chosen frequency (2402 to 2480 MHz) and attenuation, for measuring a receiver: the size of each gain step, tuning error, filter shape. Also continuous Wi-Fi or BLE test packets at a chosen rate. It uses Espressif's published RF test functions, runs no Wi-Fi or Bluetooth stack, never starts by itself and turns itself off after a hold time.",
+   "licence": "GPL-3.0-only",
+   "derived": false,
+   "source": {
+    "repo": "LC-Linkous/espsdr-web",
+    "path": "firmware/tone",
+    "modified": false
+   },
+   "profiles": [
+    "esp32c3",
+    "esp32c5",
+    "esp32s3"
+   ],
+   "release_tag": "firmware-tone",
+   "path": "tone"
   }
  ],
  "planned": []

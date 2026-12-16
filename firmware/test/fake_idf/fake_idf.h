@@ -142,6 +142,24 @@ esp_err_t esp_ieee802154_receive(void);
 esp_err_t esp_ieee802154_sleep(void);
 esp_err_t esp_ieee802154_receive_handle_done(const uint8_t *);
 
+// ---- RF test functions (esp_phy_cert_test.h) ----
+typedef enum { PHY_RATE_1M = 0x0, PHY_RATE_2M = 0x1, PHY_RATE_5M5 = 0x2, PHY_RATE_11M = 0x3, PHY_RATE_6M = 0xb, PHY_RATE_9M = 0xf, PHY_RATE_12M = 0xa, PHY_RATE_18M = 0xe,
+    PHY_RATE_24M = 0x9, PHY_RATE_36M = 0xd, PHY_RATE_48M = 0x8, PHY_RATE_54M = 0xc, PHY_RATE_MCS0 = 0x10, PHY_RATE_MCS1, PHY_RATE_MCS2, PHY_RATE_MCS3, PHY_RATE_MCS4,
+    PHY_RATE_MCS5, PHY_RATE_MCS6, PHY_RATE_MCS7 } esp_phy_wifi_rate_t;
+typedef enum { PHY_BLE_RATE_1M = 0, PHY_BLE_RATE_2M, PHY_BLE_RATE_125K, PHY_BLE_RATE_500k } esp_phy_ble_rate_t;
+typedef enum { PHY_BLE_TYPE_1010 = 0, PHY_BLE_TYPE_00001111 = 1, PHY_BLE_TYPE_prbs9 = 2, PHY_BLE_TYPE_00111100 = 4 } esp_phy_ble_type_t;
+#define SOC_WIFI_SUPPORTED 1
+void esp_wifi_power_domain_on(void);
+void esp_phy_rftest_config(uint8_t);
+void esp_phy_rftest_init(void);
+void esp_phy_test_start_stop(uint8_t);
+void esp_phy_wifi_tx(uint32_t chan, esp_phy_wifi_rate_t rate, int8_t backoff, uint32_t length_byte, uint32_t packet_delay, uint32_t packet_num);
+void esp_phy_wifi_tx_tone(uint32_t start, uint32_t chan, uint32_t backoff);
+void esp_phy_ble_tx(uint32_t txpwr, uint32_t chan, uint32_t len, esp_phy_ble_type_t type, uint32_t syncw, esp_phy_ble_rate_t rate, uint32_t tx_num);
+void esp_phy_bt_tx_tone(uint32_t start, uint32_t chan, uint32_t power);
+void vTaskDelete(void *);
+extern void (*fake_last_task)(void *);   // the function of the task created last, for the test to run
+
 // ---- what a test uses to drive and inspect the fake ----
 #include <setjmp.h>
 extern int64_t fake_us;                 // the clock

@@ -48,6 +48,10 @@ assert.ok(readFileSync(new URL('../.github/workflows/upstream-watch.yml', import
   assert.ok(manifestProblems(variant(xw.source.commit + '-dirty'), stock).length, 'and a patched build is not accepted as the stock one');
   const snf = index.images.find(i => i.id === 'sniffer');
   assert.equal(snf.licence, 'GPL-3.0-only'); assert.equal(snf.source.path, 'firmware/sniffer'); assert.equal(index.planned.length, 0);
+  const tone = index.images.find(i => i.id === 'tone');
+  assert.equal(tone.licence, 'GPL-3.0-only'); assert.equal(tone.source.path, 'firmware/tone'); assert.equal(tone.release_tag, 'firmware-tone');
+  assert.ok(readFileSync(new URL('../firmware/tone/sdkconfig.defaults', import.meta.url), 'utf8').includes('CONFIG_ESP_PHY_ENABLE_CERT_TEST=y'), 'the RF test functions are switched on for this image only');
+  for (const other of ['sigsrc', 'sniffer']) assert.ok(!readFileSync(new URL(`../firmware/${other}/sdkconfig.defaults`, import.meta.url), 'utf8').includes('CERT_TEST'), `${other} is built without them`);
 }
 
 // ---- a set shaped like the one upstream's tools write ----

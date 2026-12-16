@@ -17,7 +17,7 @@ name: Build firmware
 # failing does not hold back the others.
 #
 # Runs by hand (Actions tab -> Build firmware -> Run workflow) and when the
-# index, a firmware source or this file changes. Twelve builds (four images,
+# index, a firmware source or this file changes. Fifteen builds (five images,
 # three chips), about 10 to 15 minutes each on a cold cache, run side by side.
 
 on:
@@ -28,6 +28,7 @@ on:
       - firmware/index.json
       - firmware/sigsrc/**
       - firmware/sniffer/**
+      - firmware/tone/**
       - firmware/sdr-xw/**
       - .github/workflows/firmware.yml
 
@@ -552,6 +553,122 @@ jobs:
             gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$TAG" firmware-sniffer.tar.gz firmware-sniffer.tar.gz.sha256 --title "Firmware: sniffer" --notes "$notes" --latest=false --repo "$GITHUB_REPOSITORY"
+          fi
+      - name: Deploy the site so the page serves this build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  # ---- tone: this project's own test tone ----
+  tone:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out upstream (for its export tool only)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ needs.plan.outputs.repo }}
+          ref: ${{ needs.plan.outputs.commit }}
+          path: upstream
+      - name: Check out the pinned ESP-IDF commit for this target
+        uses: actions/checkout@v4
+        with:
+          repository: espressif/esp-idf
+          ref: ${{ matrix.idf_ref }}
+          path: esp-idf
+          submodules: recursive
+      - name: Cache SDK tools
+        uses: actions/cache@v4
+        with:
+          path: ~/.espressif
+          key: idf-${{ runner.os }}-${{ runner.arch }}-${{ matrix.idf_ref }}-${{ matrix.target }}
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git wget flex bison gperf cmake ninja-build ccache libffi-dev libssl-dev python3-venv libusb-1.0-0
+      - name: Install SDK tools
+        env:
+          IDF_TARGET_NAME: ${{ matrix.target }}
+        run: esp-idf/install.sh "$IDF_TARGET_NAME"
+      - name: Build and export
+        shell: bash
+        env:
+          PROFILE: ${{ matrix.id }}
+          TARGET: ${{ matrix.target }}
+          XW_BUILD_REV: ${{ github.sha }}
+        run: |
+          source esp-idf/export.sh
+          cd firmware/tone
+          idf.py -B "build-$PROFILE" -DIDF_TARGET="$TARGET" -DSDKCONFIG="build-$PROFILE/sdkconfig" build
+          python "$GITHUB_WORKSPACE/upstream/tools/export_web_firmware.py" --build-dir "build-$PROFILE" --output "$GITHUB_WORKSPACE/artifacts/$PROFILE" \
+            --board "$PROFILE" --label "Test tone ($TARGET)" --version "$XW_BUILD_REV" --allow-larger-flash
+      - name: Upload the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: tone-${{ matrix.id }}
+          path: artifacts/${{ matrix.id }}/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload build diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tone-diagnostics-${{ matrix.id }}
+          path: |
+            firmware/tone/build-${{ matrix.id }}/log/
+            firmware/tone/build-${{ matrix.id }}/sdkconfig
+          retention-days: 7
+
+  publish-tone:
+    needs: [plan, tone]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check out upstream (for its collect tool)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ needs.plan.outputs.repo }}
+          ref: ${{ needs.plan.outputs.commit }}
+          path: upstream
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tone-*
+          path: downloaded
+          merge-multiple: false
+      - name: Collect, check, describe
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+        run: |
+          rm -rf downloaded/tone-diagnostics-*
+          python3 upstream/tools/collect_firmware.py --input downloaded --output out/tone
+          idf=$(echo "$MATRIX" | jq -r '.include[] | "--idf \(.id)=\(.idf_ref)"' | tr '\n' ' ')
+          node tools/firmware_check.mjs --image tone --dir out/tone --run-url "$RUN_URL" $idf
+          tar -czf firmware-tone.tar.gz -C out tone
+          sha256sum firmware-tone.tar.gz | tee firmware-tone.tar.gz.sha256
+          cat out/tone/build.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: firmware-tone
+        run: |
+          notes="espsdr-web test tone, built from firmware/tone at $GITHUB_SHA for ESP32-C3, ESP32-C5 and ESP32-S3. Licence: GPL-3.0-only. It transmits an unmodulated carrier on command: read the Firmware page before using it. build.json inside the archive names the ESP-IDF commit of each build. This release is replaced by each new build."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" firmware-tone.tar.gz firmware-tone.tar.gz.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --notes "$notes" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" firmware-tone.tar.gz firmware-tone.tar.gz.sha256 --title "Firmware: test tone" --notes "$notes" --latest=false --repo "$GITHUB_REPOSITORY"
           fi
       - name: Deploy the site so the page serves this build
         env:

@@ -26,6 +26,9 @@ Binaries are never committed.
 `sniffer/`: the reference receiver on the chip's own radios, also this
 project's own (GPL-3.0-only). See `sniffer/README.md`.
 
+`tone/`: the test tone, on Espressif's published RF test functions, also
+this project's own (GPL-3.0-only). See `tone/README.md`.
+
 `sdr-xw/`: the patches that turn pinned ESP-SDR into this project's build of
 the receiver (GPL-3.0-or-later). See `sdr-xw/README.md`.
 

@@ -13,3 +13,5 @@ ${CC:-cc} $flags $caps -I "$here/../sigsrc/main" "$here/sigsrc_host.c" "$here/..
 "$out/sigsrc_host"
 ${CC:-cc} $flags $caps -I "$here/../sigsrc/main" "$here/sniffer_host.c" "$here/../sigsrc/main/xw_proto.c" "$here/fake_idf/fake_idf.c" -o "$out/sniffer_host"
 "$out/sniffer_host"
+${CC:-cc} $flags "$here/tone_host.c" "$here/fake_idf/fake_idf.c" -o "$out/tone_host"
+"$out/tone_host"

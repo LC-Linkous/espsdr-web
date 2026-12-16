@@ -686,3 +686,8 @@ button.linklike:hover { text-decoration: underline; }
 .snftable th { position: sticky; top: 0; background: var(--panel); text-align: left; padding: 6px 10px; font-weight: 600; border-bottom: 1px solid var(--line); }
 .snftable td { padding: 3px 10px; white-space: nowrap; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
 .snftable tr.ours td { color: var(--accent); }
+
+/* test tone panel */
+#toneControls { flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+#toneControls select, #toneControls input[type="number"] { padding: 3px 6px; font-size: 13px; }
+#toneControls input[type="number"] { width: 5.5em; font-family: var(--mono); }

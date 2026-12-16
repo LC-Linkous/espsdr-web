@@ -40,7 +40,9 @@ esp_err_t esp_event_loop_create_default(void) { return ESP_OK; }
 
 // ---- FreeRTOS: tasks are not run; the test calls their functions and gets control back by longjmp ----
 void vTaskDelay(TickType_t ms) { fake_us += (int64_t)ms * 1000; if (fake_stop_us && fake_us >= fake_stop_us) longjmp(fake_back, 1); }
-BaseType_t xTaskCreate(void (*f)(void *), const char *n, unsigned s, void *a, int p, void *h) { (void)f; (void)n; (void)s; (void)a; (void)p; (void)h; return pdTRUE; }
+void (*fake_last_task)(void *);
+BaseType_t xTaskCreate(void (*f)(void *), const char *n, unsigned s, void *a, int p, void *h) { (void)n; (void)s; (void)a; (void)p; (void)h; fake_last_task = f; return pdTRUE; }
+void vTaskDelete(void *t) { (void)t; }
 struct fake_queue { unsigned length, size, count, head; uint8_t *items; };
 QueueHandle_t xQueueCreate(unsigned length, unsigned size) { struct fake_queue *q = calloc(1, sizeof *q); q->length = length; q->size = size; q->items = calloc(length, size); return q; }
 BaseType_t xQueueSend(QueueHandle_t q, const void *item, TickType_t t)
@@ -167,3 +169,22 @@ esp_err_t esp_ieee802154_transmit(const uint8_t *frame, bool cca)
 esp_err_t esp_ieee802154_receive(void) { note("z154_rx", z_channel, NULL, 0); return ESP_OK; }
 esp_err_t esp_ieee802154_sleep(void) { note("z154_sleep", 0, NULL, 0); return ESP_OK; }
 esp_err_t esp_ieee802154_receive_handle_done(const uint8_t *f) { (void)f; note("z154_rx_done", 0, NULL, 0); return ESP_OK; }
+
+// ---- RF test functions: the journal's channel is the channel, data[0..] the other arguments ----
+static bool rftest_ready;
+void esp_wifi_power_domain_on(void) { note("rf_power_on", 0, NULL, 0); }
+void esp_phy_rftest_config(uint8_t c) { note("rf_config", c, NULL, 0); }
+void esp_phy_rftest_init(void) { rftest_ready = true; note("rf_init", 0, NULL, 0); }
+void esp_phy_test_start_stop(uint8_t v) { note(v ? "rf_test_start" : "rf_test_stop", v, NULL, 0); }
+void esp_phy_wifi_tx(uint32_t chan, esp_phy_wifi_rate_t rate, int8_t backoff, uint32_t len, uint32_t delay, uint32_t num)
+{
+    const uint8_t d[8] = { (uint8_t)rate, (uint8_t)backoff, (uint8_t)len, (uint8_t)(len >> 8), (uint8_t)delay, (uint8_t)(delay >> 8), (uint8_t)num, rftest_ready };
+    note("rf_wifi_pkt", (int)chan, d, 8);
+}
+void esp_phy_wifi_tx_tone(uint32_t start, uint32_t chan, uint32_t backoff) { const uint8_t d[2] = { (uint8_t)backoff, rftest_ready }; note(start ? "rf_wifi_tone_on" : "rf_wifi_tone_off", (int)chan, d, 2); }
+void esp_phy_ble_tx(uint32_t pwr, uint32_t chan, uint32_t len, esp_phy_ble_type_t type, uint32_t syncw, esp_phy_ble_rate_t rate, uint32_t num)
+{
+    (void)syncw;
+    const uint8_t d[5] = { (uint8_t)pwr, (uint8_t)len, (uint8_t)type, (uint8_t)rate, (uint8_t)num }; note("rf_ble_pkt", (int)chan, d, 5);
+}
+void esp_phy_bt_tx_tone(uint32_t start, uint32_t chan, uint32_t power) { const uint8_t d[2] = { (uint8_t)power, rftest_ready }; note(start ? "rf_ble_tone_on" : "rf_ble_tone_off", (int)chan, d, 2); }

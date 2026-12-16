@@ -8,6 +8,7 @@ import { variantFor, chipNames, manifestProblems, loadParts, sourceLinks } from 
 import { flash } from '../flasher/flasher.js';
 import { settingsPart, DEFAULT_SETTINGS, WIFI5_ALLOWED } from './decode/xwsource.js';
 import { initSnifferPanel } from './ui/snifferpanel.js';
+import { initTonePanel } from './ui/tonepanel.js';
 
 const byId = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -183,3 +184,4 @@ try {
 }
 
 initSnifferPanel({ canSerial: canFlash });
+initTonePanel({ canSerial: canFlash });

@@ -10,7 +10,7 @@ sdr-stock and sdr-xw (images built from ESP-SDR), and the patches in sdr-xw/
     https://github.com/ESPARGOS/esp-sdr) and is published under that
     licence; an image built from it, changed or not, keeps it.
 
-Images written from scratch for this project (sigsrc/, sniffer/)
+Images written from scratch for this project (sigsrc/, sniffer/, tone/)
     GNU General Public License, version 3 only (GPL-3.0-only),
     Copyright (C) 2026 LC Linkous, like the rest of the repository.
 

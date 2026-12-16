@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseFrameLine, describe, SniffTally } from '../web/js/decode/sniffer.js';
+import { describeTone, toneCommand, packetCommand } from '../web/js/ui/tonepanel.js';
 
 let text;
 try { text = execFileSync('sh', [fileURLToPath(new URL('../firmware/test/run.sh', import.meta.url))], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26 }); }
@@ -17,8 +18,8 @@ catch (e) {
   if (e.code === 'ENOENT' || /cc: not found|cc: command not found|not recognized|sanitizer|libasan/i.test(String(e.stderr || e.message))) { console.log('firmware_host_test: skipped, needs sh and a C compiler with the address sanitizer (' + String(e.stderr || e.message).trim().split('\n')[0].slice(0, 90) + ')'); process.exit(0); }
   throw new Error('firmware/test/run.sh failed:\n' + (e.stdout || '').split('\n').slice(-6).join('\n') + '\n' + e.stderr);
 }
-assert.match(text, /sigsrc host test ok: \d+ checks/); assert.match(text, /sniffer host test ok: \d+ checks/);
-const [srcPart, snfPart] = text.split(/sigsrc host test ok.*\n/);
+assert.match(text, /sigsrc host test ok: \d+ checks/); assert.match(text, /sniffer host test ok: \d+ checks/); assert.match(text, /tone host test ok: \d+ checks/);
+const [srcPart, rest] = text.split(/sigsrc host test ok.*\n/), [snfPart, tonePart] = rest.split(/sniffer host test ok.*\n/);
 const replies = part => part.split('\n').filter(l => l.startsWith('< ')).map(l => l.slice(2));
 
 // ---- signal source: STATUS has what the control panel reads (web/js/firmware-page.js, show()) ----
@@ -56,4 +57,17 @@ const snfStatus = replies(snfPart).filter(l => l.startsWith('STATUS ')).map(l =>
 const panel = readFileSync(new URL('../web/js/ui/snifferpanel.js', import.meta.url), 'utf8');
 for (const used of new Set(panel.match(/\bst(?:atus)?\.[a-z0-9_]+/g))) assert.ok(used.split('.')[1] in snfStatus[0], `the panel reads ${used}, the firmware does not send it`);
 assert.equal(JSON.parse(replies(snfPart).find(l => l.startsWith('VERSION ')).slice(8)).image, 'sniffer');
-console.log(`firmware_host_test: both firmwares ran on this PC; ${frameLines.length} sniffer lines parse (${ours.W + ours.B + ours.Z} from the signal source), STATUS replies hold every field the page reads`);
+
+// ---- test tone: every STATUS reply reads as a sentence, and the commands the panel builds are ones the firmware accepted ----
+const toneStatus = replies(tonePart).filter(l => l.startsWith('STATUS ')).map(l => JSON.parse(l.slice(7)));
+assert.ok(toneStatus.length >= 4);
+for (const st of toneStatus) for (const k of ['output', 'channel', 'mhz', 'atten_qdb', 'rate', 'hold_s', 'left_s', 'starts', 'auto_stops']) assert.ok(k in st, k);
+assert.match(describeTone(toneStatus.find(s => s.output === 'off')), /^Nothing on the air/);
+assert.equal(describeTone(toneStatus.find(s => s.output === 'tone-wifi')), 'Carrier on 2437 MHz, 10 dB below full power; stops by itself in 60 s.');
+assert.match(describeTone(toneStatus.find(s => s.output === 'pkt-wifi')), /^Wi‑Fi test packets at 54 Mbit\/s on 2462 MHz, 5 dB below full power/);
+const accepted = tonePart.split('\n').filter((l, i, all) => l.startsWith('> ') && all[i + 1]?.startsWith('< OK')).map(l => l.slice(2));
+assert.equal(toneCommand(2450, 0), 'TONE MHZ 2450 0'); assert.ok(accepted.includes('TONE MHZ 2450'), 'the firmware accepted a carrier by frequency');
+assert.equal(packetCommand(11, '54', 5, 200), 'PKT WIFI 11 54 20 200'); assert.ok(accepted.some(c => c.startsWith('PKT WIFI 11 54 20 200')), 'and packets in the form the panel sends');
+const tonePanel = readFileSync(new URL('../web/js/ui/tonepanel.js', import.meta.url), 'utf8');
+for (const used of new Set(tonePanel.match(/\bst\.[a-z0-9_]+/g))) assert.ok(used.split('.')[1] in toneStatus[0], `the tone panel reads ${used}, the firmware does not send it`);
+console.log(`firmware_host_test: all three firmwares ran on this PC; ${frameLines.length} sniffer lines parse (${ours.W + ours.B + ours.Z} from the signal source), STATUS replies hold every field the page reads`);
